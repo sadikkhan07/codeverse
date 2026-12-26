@@ -1,0 +1,80 @@
+@import "tailwindcss";
+@config "../tailwind.config.js";
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    @apply bg-dark text-warm antialiased selection:bg-teal selection:text-dark;
+    overflow-x: hidden;
+  }
+
+  /* Reduced motion preferences */
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+@layer components {
+  .glass-panel {
+    @apply bg-white/5 backdrop-blur-md border border-white/10 rounded-2xl;
+  }
+
+  .nav-link {
+    @apply flex items-center gap-3 px-4 py-3 rounded-xl text-slate/70 transition-all duration-200 hover:text-teal hover:bg-white/5;
+  }
+
+  .nav-link.active {
+    @apply bg-teal/10 text-teal shadow-[0_0_20px_rgba(70,141,139,0.15)];
+  }
+
+  .section-header {
+    @apply mb-12 text-center;
+  }
+
+  .section-title {
+    @apply text-3xl md:text-4xl font-light text-warm tracking-tight mb-4 leading-tight;
+  }
+
+  .section-subtitle {
+    @apply text-slate/70 max-w-2xl mx-auto text-lg leading-relaxed;
+  }
+
+  .btn-primary {
+    @apply inline-flex items-center justify-center gap-2 px-8 py-4 bg-teal text-dark font-medium rounded-xl shadow-lg shadow-teal/20 transition-all duration-200 hover:bg-teal/90 hover:shadow-teal/30 hover:-translate-y-1 focus:outline-none focus:ring-2 focus:ring-teal focus:ring-offset-2 focus:ring-offset-dark disabled:opacity-50 disabled:cursor-not-allowed;
+  }
+
+  .btn-outline {
+    @apply inline-flex items-center justify-center gap-2 px-8 py-4 border border-white/20 text-warm font-medium rounded-xl transition-all duration-200 hover:bg-white/5 hover:border-white/30 focus:outline-none focus:ring-2 focus:ring-teal focus:ring-offset-2 focus:ring-offset-dark;
+  }
+
+  .card {
+    background-color: rgba(255, 255, 255, 0.05);
+    backdrop-filter: blur(12px);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 1rem;
+    padding: 1.5rem;
+    transition: all 0.3s ease;
+  }
+
+  .card:hover {
+    border-color: rgba(70, 141, 139, 0.3);
+  }
+}
+
+@layer utilities {
+  .text-balance {
+    text-wrap: balance;
+  }
+}
+
+
