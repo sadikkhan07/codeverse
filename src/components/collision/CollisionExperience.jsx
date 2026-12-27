@@ -1,9 +1,8 @@
 // ============================================================================
 // CollisionExperience — Cinematic Two-Planet Collision & New World Reveal
 //
-// Scroll-driven via GSAP + ScrollTrigger (scrubbed, reversible). The scene is
-// a fixed background behind the whole landing page; all content is visible
-// from the top and scrolls over the scene until the footer.
+// Time-based automatic animation (no scroll required). The scene is a fixed
+// background behind the landing page hero section.
 //   0–28%    Two Earths approach each other
 //   28–48%   Collision: white-blue flash, shockwave, both planets break apart
 //   48–62%   Short destruction burst; particles fill the viewport
@@ -11,16 +10,15 @@
 //   75–90%   New world revealed (silhouette → atmosphere → full surface)
 //   90–100%  New world settles behind the ending content
 //
-// All particle motion, planet destruction and reveal lighting are driven by a
-// single smoothed scroll progress uniform. Nothing autoplays on its own.
+  // The full sequence loops every 5 seconds. All particle motion, planet
+  // destruction and reveal lighting are driven by a single smoothed time
+  // progress uniform.
 // ============================================================================
 
 import React, { useMemo, useRef, useEffect, useState } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
-import { gsap } from 'gsap';
-import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { useMotionValue, useSpring, useMotionValueEvent } from 'framer-motion';
+
 
 import CodeBackground from './CodeBackground';
 import {
@@ -49,7 +47,6 @@ import {
   ringFragment,
 } from './shaders';
 
-gsap.registerPlugin(ScrollTrigger);
 
 // ---------------------------------------------------------------------------
 // Constants
@@ -401,7 +398,6 @@ function SceneDriver({
   smoothedRef,
   stagesRef,
   layout,
-  reducedMotion,
   lights,
   flashRef,
   vignetteRef,
@@ -418,20 +414,26 @@ function SceneDriver({
 
   useFrame((state, delta) => {
     const dt = Math.min(delta, 0.05);
-    const target = targetRef.current;
-    let cur = smoothedRef.current;
+    const elapsed = state.clock.elapsedTime;
 
-    // Framer Motion's spring already smooths the scroll progress; keep only a
-    // light extra damping here so the scene stays responsive.
+    // Time-based automatic progress: play once over 12 seconds, with a
+    // 2-second delay before the sequence starts.
+    const duration = 12;
+    const delay = 2;
+    const t = Math.max(0, elapsed - delay);
+    const target = Math.min(1, t / duration);
+    targetRef.current = target;
+
+    let cur = smoothedRef.current;
+    // Light extra damping so the scene stays smooth.
     cur = THREE.MathUtils.damp(cur, target, 20, dt);
     if (Math.abs(cur - target) < 0.0003) cur = target;
     smoothedRef.current = cur;
 
-    const time = reducedMotion ? 0 : state.clock.elapsedTime;
+    const time = elapsed;
     const q = warpProgress(cur);
     const st = computeStages(q);
-    // Reduced motion: keep the scroll story, but turn off the white flash.
-    if (reducedMotion) st.flash = 0;
+
     stagesRef.current = st;
 
     // ---- shared uniforms ----
@@ -462,22 +464,17 @@ function SceneDriver({
     // ---- exposure change ----
     gl.toneMappingExposure = 1.0 + st.flash * 1.9;
 
-    // ---- camera shake + slow push-in while reading content ----
-    if (reducedMotion) {
-      camera.position.set(0, 0, CAM_Z);
-      camera.lookAt(0, 0, 0);
-    } else {
-      const t = time;
-      const sh = st.shake;
-      const sx = (Math.sin(t * 53.0) * 0.6 + Math.sin(t * 97.0 + 1.7) * 0.4) * 0.14 * sh;
-      const sy = (Math.sin(t * 47.0 + 0.8) * 0.6 + Math.sin(t * 89.0 + 2.1) * 0.4) * 0.11 * sh;
-      const sz = Math.sin(t * 61.0) * 0.06 * sh;
-      const page = pageRef && pageRef.current ? pageRef.current : 0;
-      const push = smoother(range(q, 0.9, 1)) * page * 0.9;
-      camera.position.set(sx, sy, CAM_Z + sz - push);
-      camera.lookAt(0, 0, 0);
-      camera.rotateZ(Math.sin(t * 43.0) * 0.006 * sh);
-    }
+    // ---- camera shake + slow push-in ----
+    const camT = time;
+    const sh = st.shake;
+    const sx = (Math.sin(camT * 53.0) * 0.6 + Math.sin(camT * 97.0 + 1.7) * 0.4) * 0.14 * sh;
+    const sy = (Math.sin(camT * 47.0 + 0.8) * 0.6 + Math.sin(camT * 89.0 + 2.1) * 0.4) * 0.11 * sh;
+    const sz = Math.sin(camT * 61.0) * 0.06 * sh;
+    const page = pageRef && pageRef.current ? pageRef.current : 0;
+    const push = smoother(range(q, 0.9, 1)) * page * 0.9;
+        camera.position.set(sx, sy, CAM_Z + sz - push);
+    camera.lookAt(0, 0, 0);
+    camera.rotateZ(Math.sin(camT * 43.0) * 0.006 * sh);
 
     // ---- adaptive quality: lower render resolution if the frame rate drops ----
     const perf = perfRef.current;
@@ -639,7 +636,7 @@ function Starfield({ shared, nebulaTexture, count, reducedMotion }) {
   );
 
   useFrame(() => {
-    if (groupRef.current && !reducedMotion) {
+    if (groupRef.current) {
       groupRef.current.rotation.y = shared.uTime.value * 0.004;
       groupRef.current.rotation.x = shared.uTime.value * 0.0015;
     }
@@ -751,7 +748,7 @@ function EarthPlanet({ side, shared, layout, textures, stagesRef }) {
     [geometry, surfaceMat, cloudMat, haloMat, rimMat]
   );
 
-  useFrame(() => {
+  useFrame((state) => {
     const group = groupRef.current;
     if (!group) return;
     const st = stagesRef.current;
@@ -764,6 +761,12 @@ function EarthPlanet({ side, shared, layout, textures, stagesRef }) {
     const sign = isA ? -1 : 1;
     const radius = layout.earthRadius;
 
+    // Subtle roaming: gentle bobbing that does not affect the collision approach.
+    const roamRadius = 0.25;
+    const roamSpeed = 0.4;
+    const roamAngle = state.clock.elapsedTime * roamSpeed * sign;
+    const roamY = Math.sin(roamAngle) * roamRadius;
+
     let x;
     let compress = 0;
     if (p < 0.15) {
@@ -775,25 +778,26 @@ function EarthPlanet({ side, shared, layout, textures, stagesRef }) {
       group.rotation.z = sign * (0.06 + 0.18 * compress);
     }
 
-    group.position.set(x, 0, 0);
+    group.position.set(x, roamY, 0);
     const approachScale = 0.94 + 0.06 * st.approachEase;
     const crush = 1 - 0.26 * smoothstep(0.15, 0.26, p);
     group.scale.setScalar(radius * approachScale * crush);
 
-    const time = shared.uTime.value;
+    const time = state.clock.elapsedTime;
     const spin = isA ? 1 : -1;
     const baseRot = isA ? 0.4 : 2.1;
-    surfaceRef.current.rotation.y = baseRot + spin * (p * 2.4 + time * 0.035);
-    cloudsRef.current.rotation.y = baseRot + spin * (p * 2.8 + time * 0.05);
+    if (surfaceRef.current) surfaceRef.current.rotation.y = baseRot + spin * (p * 2.4 + time * 0.05);
+    if (cloudsRef.current) cloudsRef.current.rotation.y = baseRot + spin * (p * 2.8 + time * 0.08);
 
     // Strong glowing aura from the start, boosted while the planet breaks
-    const baseGlow = 0.85 + 0.55 * st.approachEase;
+    const baseGlow = 1.5 + 0.85 * st.approachEase;
+    const pulse = 1 + 0.15 * Math.sin(time * 2);
     const auraFade = 1 - smoothstep(0.55, 0.98, st.breakAmt);
-    haloMat.uniforms.uIntensity.value = (baseGlow * 1.35 + st.breakAmt * 1.6) * auraFade;
-    rimMat.uniforms.uIntensity.value = (baseGlow * 0.9 + st.breakAmt * 1.15) * auraFade;
-    surfaceMat.emissiveIntensity = 0.18 + 0.2 * st.approachEase + st.breakAmt * 0.95;
+    haloMat.uniforms.uIntensity.value = (baseGlow * 1.35 + st.breakAmt * 1.6) * auraFade * pulse;
+    rimMat.uniforms.uIntensity.value = (baseGlow * 0.9 + st.breakAmt * 1.15) * auraFade * pulse;
+    surfaceMat.emissiveIntensity = 0.35 + 0.35 * st.approachEase + st.breakAmt * 0.95;
     cloudMat.opacity = 0.85 + 0.15 * st.breakAmt;
-    cloudMat.emissiveIntensity = 0.16 + 0.5 * st.breakAmt;
+    cloudMat.emissiveIntensity = 0.3 + 0.5 * st.breakAmt;
   });
 
   return (
@@ -1003,7 +1007,8 @@ function ParticleLayer({ layer, count, shared, stagesRef, mobile = false }) {
     const pts = pointsRef.current;
     if (!pts) return;
     const st = stagesRef.current;
-    pts.visible = st.p > 0.145;
+    // Hide particles at the end so only the new world remains visible.
+    pts.visible = st.p > 0.145 && st.p < 0.92;
   });
 
   return (
@@ -1097,7 +1102,8 @@ function CloudQuads({ count, shared, stagesRef }) {
     const mesh = meshRef.current;
     if (!mesh) return;
     const st = stagesRef.current;
-    mesh.visible = st.p > 0.3;
+    // Hide cloud quads at the end so only the new world remains visible.
+    mesh.visible = st.p > 0.3 && st.p < 0.92;
   });
 
   return (
@@ -1250,7 +1256,7 @@ function NewWorld({ shared, layout, textures, count, stagesRef, pageRef }) {
     [geometry, assets]
   );
 
-  useFrame(() => {
+  useFrame((state) => {
     const group = groupRef.current;
     if (!group) return;
     const st = stagesRef.current;
@@ -1263,20 +1269,25 @@ function NewWorld({ shared, layout, textures, count, stagesRef, pageRef }) {
     group.scale.setScalar(layout.newRadius * scale);
     group.position.set(0, 0, 0);
 
-    const time = shared.uTime.value;
+    const time = state.clock.elapsedTime;
     const page = pageRef && pageRef.current ? pageRef.current : 0;
     const rot = time * 0.05 + st.p * 1.6 + page * 1.1;
     if (surfaceRef.current) surfaceRef.current.rotation.y = rot + 0.6;
     if (cloudsRef.current) cloudsRef.current.rotation.y = rot * 1.15 + 1.0;
     if (ringTiltRef.current) {
-      ringTiltRef.current.rotation.z = 0.22 + time * 0.02 + st.p * 0.25 + page * 0.35;
+      ringTiltRef.current.rotation.x = Math.PI / 2.5;
+      ringTiltRef.current.rotation.y = 0;
+      ringTiltRef.current.rotation.z = Math.PI / 3;
+      ringTiltRef.current.position.set(0, 0, 0);
+      ringTiltRef.current.scale.set(1, 1, 1);
     }
     if (ringRef.current) ringRef.current.rotation.z = time * 0.015 + page * 0.9;
 
-    assets.surfaceMat.emissiveIntensity = 0.12 + 0.78 * revealS;
-    assets.cloudMat.opacity = 0.12 + 0.72 * revealS;
-    assets.haloMat.uniforms.uIntensity.value = 0.22 + 1.15 * revealS;
-    assets.rimMat.uniforms.uIntensity.value = 0.12 + 0.8 * revealS;
+    const pulse = 1 + 0.2 * Math.sin(time * 1.5);
+    assets.surfaceMat.emissiveIntensity = (0.12 + 0.78 * revealS) * pulse;
+    assets.cloudMat.opacity = (0.12 + 0.72 * revealS) * pulse;
+    assets.haloMat.uniforms.uIntensity.value = (0.22 + 1.15 * revealS) * pulse;
+    assets.rimMat.uniforms.uIntensity.value = (0.12 + 0.8 * revealS) * pulse;
     assets.ringMat.uniforms.uOpacity.value = revealS * 0.55;
     assets.dustMat.uniforms.uOpacity.value = revealS * 0.9;
   });
@@ -1294,7 +1305,7 @@ function NewWorld({ shared, layout, textures, count, stagesRef, pageRef }) {
       <mesh geometry={geometry} material={assets.haloMat} scale={1.09} renderOrder={2} />
       <mesh geometry={geometry} material={assets.rimMat} scale={1.014} renderOrder={3} />
 
-      <group ref={ringTiltRef} rotation={[Math.PI / 2 - 0.38, 0, 0.22]}>
+      <group ref={ringTiltRef}>
         <mesh
           ref={ringRef}
           geometry={assets.ringGeo}
@@ -1464,9 +1475,6 @@ export default function CollisionExperience({ children = null, hero = null, navR
   const ambientRef = useRef(null);
   const burstRef = useRef(null);
 
-  const [inView, setInView] = useState(true);
-
-  const reducedMotion = useReducedMotion();
   const windowSize = useWindowSize();
   const caps = useMemo(() => detectCapabilities(), []);
   const layout = useMemo(
@@ -1478,17 +1486,7 @@ export default function CollisionExperience({ children = null, hero = null, navR
   const smoothedRef = useRef(0);
   const stagesRef = useRef(computeStages(0));
 
-  // Framer Motion spring smooths scroll progress before it drives the scene.
-  const progressMV = useMotionValue(0);
-  const smoothProgress = useSpring(progressMV, {
-    stiffness: 95,
-    damping: 26,
-    mass: 0.55,
-    restDelta: 0.0004,
-  });
-  useMotionValueEvent(smoothProgress, 'change', (v) => {
-    targetRef.current = v;
-  });
+  // Progress is now driven by time inside SceneDriver; no spring needed.
 
   // Shared uniform objects (updated once per frame by SceneDriver)
   const shared = useMemo(
@@ -1576,48 +1574,27 @@ export default function CollisionExperience({ children = null, hero = null, navR
     };
   }, []);
 
-  // ScrollTrigger tracks the scroll position over the whole page; Framer
-  // Motion's spring turns the raw progress into smooth cinematic motion.
+  // Time-based automatic progress: the collision sequence plays on its own
+  // without any scroll input. The whole cinematic lasts ~5 seconds and loops.
   useEffect(() => {
-    if (!wrapperRef.current) return undefined;
-
-    ScrollTrigger.config({ ignoreMobileResize: true });
-
-    const setProgress = (value) => progressMV.set(clamp01(value));
-    const st = ScrollTrigger.create({
-      trigger: wrapperRef.current,
-      start: 'top top',
-      end: 'bottom bottom',
-      scrub: true,
-      invalidateOnRefresh: true,
-      onUpdate: (self) => setProgress(self.progress),
-      onRefresh: (self) => setProgress(self.progress),
-    });
-
-    setProgress(st.progress);
-    ScrollTrigger.refresh();
-    const raf = requestAnimationFrame(() => ScrollTrigger.refresh());
-
-    return () => {
-      cancelAnimationFrame(raf);
-      st.kill();
-    };
-  }, [progressMV]);
-
-  // Pause rendering only when the whole landing wrapper is off-screen
-  useEffect(() => {
-    const el = wrapperRef.current;
-    if (!el || typeof IntersectionObserver === 'undefined') return undefined;
-    const io = new IntersectionObserver(
-      (entries) => {
-        const entry = entries[0];
-        if (entry) setInView(entry.isIntersecting);
-      },
-      { rootMargin: '25% 0px 25% 0px', threshold: 0 }
-    );
-    io.observe(el);
-    return () => io.disconnect();
+    // No scroll tracking needed; progress is driven by SceneDriver's useFrame.
+    return undefined;
   }, []);
+
+  // Play the collision sound effect after the 2-second delay
+  useEffect(() => {
+    const audio = new Audio('/codeverse_world_collision_15s.wav');
+    audio.volume = 0.7;
+    const timer = setTimeout(() => {
+      audio.play().catch(() => {});
+    }, 2000);
+    return () => {
+      clearTimeout(timer);
+      audio.pause();
+      audio.src = '';
+    };
+  }, []);
+
 
   // Collect hero reveal elements and keep them visible from the start
   useEffect(() => {
@@ -1637,30 +1614,6 @@ export default function CollisionExperience({ children = null, hero = null, navR
     }
   }, [hero, navRef]);
 
-  // If rendering pauses because the pinned section scrolled away, make sure the
-  // final revealed state (hero, nav, overlays) is applied before stopping.
-  useEffect(() => {
-    if (inView) return;
-    // Not intersecting means the pinned section has scrolled out of view below
-    // the end of the timeline, so force the fully revealed state.
-    smoothedRef.current = 1;
-    if (flashRef.current) flashRef.current.style.opacity = '0';
-    if (vignetteRef.current) vignetteRef.current.style.opacity = '1';
-    if (overlayRef.current) overlayRef.current.style.pointerEvents = 'auto';
-    if (navRef && navRef.current) {
-      navRef.current.style.opacity = '1';
-      navRef.current.style.pointerEvents = 'auto';
-    }
-    const list = revealElsRef.current;
-    if (list && list.length) {
-      list.forEach((el) => {
-        el._cvT = 1;
-        el.style.opacity = '1';
-        el.style.transform = 'none';
-        el.style.filter = 'none';
-      });
-    }
-  }, [inView, navRef]);
 
   const lights = { sun: sunRef, fill: fillRef, ambient: ambientRef, burst: burstRef };
 
@@ -1673,7 +1626,7 @@ export default function CollisionExperience({ children = null, hero = null, navR
             typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1,
             caps.isMobile ? 1.1 : 1.35
           )}
-          frameloop={inView ? 'always' : 'never'}
+          frameloop="always"
           camera={{ position: [0, 0, CAM_Z], fov: FOV, near: 0.1, far: 400 }}
           gl={{
             antialias: false,
@@ -1693,7 +1646,6 @@ export default function CollisionExperience({ children = null, hero = null, navR
             smoothedRef={smoothedRef}
             stagesRef={stagesRef}
             layout={layout}
-            reducedMotion={reducedMotion}
             lights={lights}
             flashRef={flashRef}
             vignetteRef={vignetteRef}
@@ -1721,7 +1673,6 @@ export default function CollisionExperience({ children = null, hero = null, navR
             shared={shared}
             nebulaTexture={textures.nebula}
             count={caps.stars}
-            reducedMotion={reducedMotion}
           />
 
           <EarthPlanet

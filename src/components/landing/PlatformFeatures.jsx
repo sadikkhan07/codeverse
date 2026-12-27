@@ -44,7 +44,7 @@ const FEATURES = [
 export function PlatformFeatures() {
   return (
     <section className="py-24 relative overflow-hidden">
-      <div className="absolute top-0 left-1/3 w-72 h-72 rounded-full bg-teal/10 blur-[100px]" />
+      <div className="absolute top-0 left-1/3 w-72 h-72 rounded-full bg-amber/10 blur-[100px]" />
       <div className="absolute bottom-0 right-1/3 w-72 h-72 rounded-full bg-rust/10 blur-[100px]" />
 
       <div className="max-w-7xl mx-auto px-6 relative z-10">
@@ -61,7 +61,7 @@ export function PlatformFeatures() {
               key={feature.title}
               className="card group"
             >
-              <div className="w-12 h-12 rounded-xl bg-white/5 flex items-center justify-center mb-5 group-hover:bg-teal/10 transition-colors">
+              <div className="w-12 h-12 rounded-xl bg-white/5 flex items-center justify-center mb-5 group-hover:bg-amber/10 transition-colors">
                 {React.cloneElement(feature.icon, { size: 24 })}
               </div>
               <h3 className="text-lg font-medium text-warm mb-3">{feature.title}</h3>

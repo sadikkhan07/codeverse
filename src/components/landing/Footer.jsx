@@ -31,7 +31,7 @@ export function Footer() {
         <div className="grid md:grid-cols-4 gap-12 mb-12">
           <div className="col-span-1 md:col-span-2">
             <div className="flex items-center gap-2 mb-6">
-              <div className="w-7 h-7 rounded bg-teal flex items-center justify-center text-dark font-bold text-sm shadow-lg shadow-teal/30">
+              <div className="w-7 h-7 rounded bg-amber flex items-center justify-center text-dark font-bold text-sm shadow-lg shadow-amber/30">
                 CV
               </div>
               <span className="font-medium text-warm tracking-tight">CodeVerse</span>
@@ -44,7 +44,7 @@ export function Footer() {
                 href="https://github.com"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="w-10 h-10 rounded-lg bg-white/5 flex items-center justify-center text-slate/40 hover:text-teal hover:bg-white/10 transition-colors"
+                className="w-10 h-10 rounded-lg bg-white/5 flex items-center justify-center text-slate/40 hover:text-amber hover:bg-white/10 transition-colors"
                 aria-label="GitHub"
               >
                 <GitBranch size={20} />
@@ -53,14 +53,14 @@ export function Footer() {
                 href="https://linkedin.com"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="w-10 h-10 rounded-lg bg-white/5 flex items-center justify-center text-slate/40 hover:text-teal hover:bg-white/10 transition-colors"
+                className="w-10 h-10 rounded-lg bg-white/5 flex items-center justify-center text-slate/40 hover:text-amber hover:bg-white/10 transition-colors"
                 aria-label="LinkedIn"
               >
                 <LinkIcon size={20} />
               </a>
               <a
                 href="mailto:hello@codeverse.dev"
-                className="w-10 h-10 rounded-lg bg-white/5 flex items-center justify-center text-slate/40 hover:text-teal hover:bg-white/10 transition-colors"
+                className="w-10 h-10 rounded-lg bg-white/5 flex items-center justify-center text-slate/40 hover:text-amber hover:bg-white/10 transition-colors"
                 aria-label="Email"
               >
                 <Mail size={20} />
@@ -77,7 +77,7 @@ export function Footer() {
                 <Link
                   key={link}
                   to={link.toLowerCase().replace(/\s+/g, '-')}
-                  className="text-sm text-slate/50 hover:text-teal transition-colors"
+                  className="text-sm text-slate/50 hover:text-amber transition-colors"
                 >
                   {link}
                 </Link>
@@ -91,9 +91,9 @@ export function Footer() {
             © {currentYear} CodeVerse. All rights reserved.
           </p>
           <div className="flex gap-6 text-xs text-slate/50">
-            <Link to="/terms" className="hover:text-teal transition-colors">Terms</Link>
-            <Link to="/privacy" className="hover:text-teal transition-colors">Privacy</Link>
-            <Link to="/cookies" className="hover:text-teal transition-colors">Cookies</Link>
+            <Link to="/terms" className="hover:text-amber transition-colors">Terms</Link>
+            <Link to="/privacy" className="hover:text-amber transition-colors">Privacy</Link>
+            <Link to="/cookies" className="hover:text-amber transition-colors">Cookies</Link>
           </div>
         </div>
       </div>

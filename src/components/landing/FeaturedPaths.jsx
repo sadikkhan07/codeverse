@@ -36,7 +36,7 @@ const PATHS = [
 export function FeaturedPaths() {
   return (
     <section className="py-24 bg-dark/50 relative overflow-hidden">
-      <div className="absolute top-0 left-1/4 w-64 h-64 rounded-full bg-teal/10 blur-[100px]" />
+      <div className="absolute top-0 left-1/4 w-64 h-64 rounded-full bg-amber/10 blur-[100px]" />
       <div className="absolute bottom-0 right-1/4 w-64 h-64 rounded-full bg-rust/10 blur-[100px]" />
 
       <div className="max-w-7xl mx-auto px-6 relative z-10">
@@ -54,10 +54,10 @@ export function FeaturedPaths() {
               to="/learn"
               className={cn(
                 'group relative card flex flex-col h-full',
-                'hover:border-teal/50'
+                'hover:border-amber/50'
               )}
             >
-              <div className="w-14 h-14 rounded-2xl bg-white/5 flex items-center justify-center mb-6 group-hover:bg-teal/10 transition-colors">
+              <div className="w-14 h-14 rounded-2xl bg-white/5 flex items-center justify-center mb-6 group-hover:bg-amber/10 transition-colors">
                 {React.cloneElement(path.icon, { color: path.color })}
               </div>
               <h3 className="text-xl font-medium text-warm mb-3">{path.title}</h3>
@@ -84,7 +84,7 @@ function ArrowRightSmall() {
   return (
     <svg
       xmlns="http://www.w3.org/2000/svg"
-      className="h-4 w-4 text-slate/40 group-hover:text-teal transition-colors"
+      className="h-4 w-4 text-slate/40 group-hover:text-amber transition-colors"
       fill="none"
       viewBox="0 0 24 24"
       stroke="currentColor"

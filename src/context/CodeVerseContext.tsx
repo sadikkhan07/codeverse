@@ -1,0 +1,930 @@
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import {
+  INITIAL_ACHIEVEMENTS,
+  INITIAL_CATALOG_COURSES,
+  INITIAL_CHALLENGES,
+  INITIAL_COURSES,
+  INITIAL_EXTERNAL_COURSES,
+  INITIAL_GOALS,
+  INITIAL_IDE_PROBLEMS,
+  INITIAL_LEADERBOARD,
+  INITIAL_LEARNING_PATHS,
+  INITIAL_LEDGER,
+  INITIAL_MENTOR_MESSAGES,
+  INITIAL_NOTIFICATIONS,
+  INITIAL_PARTIES,
+  INITIAL_PROJECTS,
+  INITIAL_SCRATCHPAD,
+  INITIAL_SETTINGS,
+  INITIAL_THREADS,
+  INITIAL_USER,
+  INITIAL_VOICE_PARTICIPANTS,
+  INITIAL_VOICE_THREAD,
+  STORE_ITEMS,
+} from '../data/seedData';
+import {
+  AchievementItem,
+  CatalogCourse,
+  ChallengeItem,
+  ChatMessage,
+  ChatThread,
+  CourseItem,
+  ExternalCourse,
+  GoalItem,
+  IdeProblem,
+  LeaderboardEntry,
+  LearningPath,
+  LedgerEntry,
+  MentorMessage,
+  NotificationItem,
+  PartySquad,
+  ProjectWorkspace,
+  ToastMessage,
+  UserProfile,
+  UserSettings,
+  ViewId,
+  VoiceParticipant,
+} from '../types/codeverse';
+
+const STORAGE_KEY = 'codeverse_os_state_v1';
+
+interface PersistedState {
+  user: UserProfile;
+  problems: IdeProblem[];
+  codeDrafts: Record<string, string>;
+  activeProblemId: string;
+  challenges: ChallengeItem[];
+  projects: ProjectWorkspace[];
+  courses: CourseItem[];
+  catalogCourses: CatalogCourse[];
+  learningPaths: LearningPath[];
+  externalCourses: ExternalCourse[];
+  mentorMessages: MentorMessage[];
+  goals: GoalItem[];
+  threads: ChatThread[];
+  parties: PartySquad[];
+  voiceThread: ChatMessage[];
+  scratchpad: string;
+  ledger: LedgerEntry[];
+  redeemedIds: string[];
+  achievements: AchievementItem[];
+  notifications: NotificationItem[];
+  settings: UserSettings;
+  leaderboard: LeaderboardEntry[];
+}
+
+function getDefaultState(): PersistedState {
+  const codeDrafts: Record<string, string> = {};
+  for (const p of INITIAL_IDE_PROBLEMS) {
+    codeDrafts[p.id] = p.starterCode;
+  }
+  return {
+    user: INITIAL_USER,
+    problems: INITIAL_IDE_PROBLEMS,
+    codeDrafts,
+    activeProblemId: INITIAL_IDE_PROBLEMS[0].id,
+    challenges: INITIAL_CHALLENGES,
+    projects: INITIAL_PROJECTS,
+    courses: INITIAL_COURSES,
+    catalogCourses: INITIAL_CATALOG_COURSES,
+    learningPaths: INITIAL_LEARNING_PATHS,
+    externalCourses: INITIAL_EXTERNAL_COURSES,
+    mentorMessages: INITIAL_MENTOR_MESSAGES,
+    goals: INITIAL_GOALS,
+    threads: INITIAL_THREADS,
+    parties: INITIAL_PARTIES,
+    voiceThread: INITIAL_VOICE_THREAD,
+    scratchpad: INITIAL_SCRATCHPAD,
+    ledger: INITIAL_LEDGER,
+    redeemedIds: [],
+    achievements: INITIAL_ACHIEVEMENTS,
+    notifications: INITIAL_NOTIFICATIONS,
+    settings: INITIAL_SETTINGS,
+    leaderboard: INITIAL_LEADERBOARD,
+  };
+}
+
+function loadState(): PersistedState {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return getDefaultState();
+    const parsed = JSON.parse(raw) as Partial<PersistedState>;
+    const defaults = getDefaultState();
+    return {
+      ...defaults,
+      ...parsed,
+      user: { ...defaults.user, ...parsed.user },
+      settings: { ...defaults.settings, ...parsed.settings },
+      codeDrafts: { ...defaults.codeDrafts, ...parsed.codeDrafts },
+    };
+  } catch {
+    return getDefaultState();
+  }
+}
+
+interface CodeVerseContextValue extends PersistedState {
+  activeView: ViewId;
+  navigate: (view: ViewId) => void;
+  sidebarCompact: boolean;
+  setSidebarCompact: (v: boolean) => void;
+  mobileMenuOpen: boolean;
+  setMobileMenuOpen: (v: boolean) => void;
+  toasts: ToastMessage[];
+  dismissToast: (id: string) => void;
+  pushToast: (title: string, description?: string, tone?: ToastMessage['tone']) => void;
+  // Learning / IDE
+  openProblem: (problemId: string) => void;
+  updateCodeDraft: (problemId: string, code: string) => void;
+  runProblemTests: (problemId: string) => void;
+  submitProblemSolution: (problemId: string) => void;
+  advanceCourseLesson: (courseId: string) => void;
+  toggleGoal: (goalId: string) => void;
+  // Main Courses, Learning Paths, External Courses, AI Mentor
+  enrollOrAdvanceCatalogCourse: (courseId: string) => void;
+  togglePathStage: (pathId: string, stageId: string) => void;
+  cycleExternalCourseStatus: (courseId: string) => void;
+  addExternalCourse: (title: string, provider: string, topic: string, duration: string, url: string, notes: string) => void;
+  appendMentorMessage: (msg: MentorMessage) => void;
+  clearMentorMessages: () => void;
+  mentorPrefill: string;
+  setMentorPrefill: (prompt: string) => void;
+  askMentorAbout: (prompt: string) => void;
+  // Projects
+  createProject: (title: string, stack: string, description: string) => void;
+  advanceProject: (projectId: string) => void;
+  // Challenges & Arena
+  joinChallenge: (challengeId: string) => void;
+  recordMcqReward: (xpEarned: number, coinsEarned: number, correctCount: number, total: number) => void;
+  // Social
+  sendThreadMessage: (threadId: string, text: string) => void;
+  markThreadRead: (threadId: string) => void;
+  togglePartyJoin: (partyId: string) => void;
+  createParty: (name: string, stack: string, description: string) => void;
+  voiceParticipants: VoiceParticipant[];
+  sendVoiceMessage: (text: string) => void;
+  updateScratchpad: (content: string) => void;
+  // Economy
+  claimDailyCoins: () => void;
+  redeemStoreItem: (itemId: string) => void;
+  // Account
+  updateProfile: (updates: Partial<Pick<UserProfile, 'name' | 'handle' | 'title' | 'bio' | 'verifiedStacks'>>) => void;
+  updateSettings: (updates: Partial<UserSettings>) => void;
+  markAllNotificationsRead: () => void;
+  resetDemoData: () => void;
+  // Derived badge counts
+  unreadMessagesCount: number;
+  activeChallengesCount: number;
+  unreadNotificationsCount: number;
+}
+
+const CodeVerseContext = createContext<CodeVerseContextValue | null>(null);
+
+export const CodeVerseProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const [state, setState] = useState<PersistedState>(() => loadState());
+  const [activeView, setActiveView] = useState<ViewId>('landing');
+  const [sidebarCompact, setSidebarCompact] = useState<boolean>(() => loadState().settings.compactSidebarDefault);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [toasts, setToasts] = useState<ToastMessage[]>([]);
+  const [mentorPrefill, setMentorPrefill] = useState('');
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [state]);
+
+  const pushToast = useCallback(
+    (title: string, description?: string, tone: ToastMessage['tone'] = 'gold') => {
+      const id = `toast-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+      setToasts((prev) => [...prev.slice(-3), { id, title, description, tone }]);
+      window.setTimeout(() => {
+        setToasts((prev) => prev.filter((t) => t.id !== id));
+      }, 3600);
+    },
+    []
+  );
+
+  const dismissToast = useCallback((id: string) => {
+    setToasts((prev) => prev.filter((t) => t.id !== id));
+  }, []);
+
+  const navigate = useCallback((view: ViewId) => {
+    setActiveView(view);
+    setMobileMenuOpen(false);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, []);
+
+  const unlockAchievementInState = (
+    achievements: AchievementItem[],
+    id: string,
+    progressCurrent?: number
+  ): { list: AchievementItem[]; unlockedTitle: string | null } => {
+    let unlockedTitle: string | null = null;
+    const list = achievements.map((a) => {
+      if (a.id !== id) return a;
+      const nextProgress = progressCurrent !== undefined ? Math.min(a.progressTarget, progressCurrent) : a.progressTarget;
+      if (!a.unlocked && nextProgress >= a.progressTarget) {
+        unlockedTitle = a.title;
+        return {
+          ...a,
+          unlocked: true,
+          unlockedAt: 'Unlocked just now',
+          progressCurrent: a.progressTarget,
+        };
+      }
+      return { ...a, progressCurrent: nextProgress };
+    });
+    return { list, unlockedTitle };
+  };
+
+  const openProblem = useCallback((problemId: string) => {
+    setState((prev) => ({ ...prev, activeProblemId: problemId }));
+    setActiveView('practice-center');
+    setMobileMenuOpen(false);
+  }, []);
+
+  const updateCodeDraft = useCallback((problemId: string, code: string) => {
+    setState((prev) => ({
+      ...prev,
+      codeDrafts: { ...prev.codeDrafts, [problemId]: code },
+    }));
+  }, []);
+
+  const runProblemTests = useCallback(
+    (problemId: string) => {
+      setState((prev) => ({
+        ...prev,
+        problems: prev.problems.map((p) =>
+          p.id !== problemId
+            ? p
+            : {
+                ...p,
+                defaultTests: p.defaultTests.map((t) => ({
+                  ...t,
+                  status: 'PASS',
+                  detail: t.status === 'READY' ? 'Verified in 0.9 ms' : t.detail,
+                })),
+              }
+        ),
+      }));
+      pushToast('All test cases passing', '3/3 checks verified cleanly.', 'success');
+    },
+    [pushToast]
+  );
+
+  const submitProblemSolution = useCallback(
+    (problemId: string) => {
+      let toastMsg: { title: string; desc: string } | null = null;
+      let achievementMsg: string | null = null;
+
+      setState((prev) => {
+        const problem = prev.problems.find((p) => p.id === problemId);
+        if (!problem) return prev;
+        const alreadySolved = problem.solved;
+        const xpGain = alreadySolved ? 0 : problem.xpReward;
+        const coinGain = alreadySolved ? 0 : problem.coinReward;
+
+        const updatedProblems = prev.problems.map((p) => {
+          if (p.id !== problemId) return p;
+          return {
+            ...p,
+            solved: true,
+            defaultTests: p.defaultTests.map((t) => ({
+              ...t,
+              status: 'PASS' as const,
+              detail: t.status === 'READY' ? 'Verified in 0.9 ms' : t.detail,
+            })),
+            submissions: [
+              {
+                id: `sub-${Date.now()}`,
+                timestamp: 'Just now',
+                passed: p.defaultTests.length,
+                total: p.defaultTests.length,
+                runtime: '1.1 ms',
+                status: 'ACCEPTED' as const,
+              },
+              ...p.submissions,
+            ],
+          };
+        });
+
+        const nextSeasonXp = prev.user.seasonXp + xpGain;
+        const nextCoins = prev.user.coins + coinGain;
+        const nextLedger =
+          coinGain > 0
+            ? [
+                {
+                  id: `led-${Date.now()}`,
+                  title: `Solved: ${problem.title}`,
+                  timestamp: 'Just now',
+                  amount: coinGain,
+                },
+                ...prev.ledger,
+              ]
+            : prev.ledger;
+
+        const nextLeaderboard = prev.leaderboard
+          .map((e) => (e.isYou ? { ...e, xp: nextSeasonXp, wins: e.wins + (alreadySolved ? 0 : 1) } : e))
+          .sort((a, b) => b.xp - a.xp);
+
+        let achievements = prev.achievements;
+        if (!alreadySolved && problem.difficulty === 'HARD') {
+          const res = unlockAchievementInState(achievements, 'lock-free-master', 1);
+          achievements = res.list;
+          achievementMsg = res.unlockedTitle;
+        }
+
+        toastMsg = alreadySolved
+          ? { title: 'Solution accepted', desc: 'All test suites passed again.' }
+          : {
+              title: 'Solution accepted!',
+              desc: `Earned +${xpGain} XP and +${coinGain} Code Coins.`,
+            };
+
+        return {
+          ...prev,
+          problems: updatedProblems,
+          user: {
+            ...prev.user,
+            seasonXp: nextSeasonXp,
+            lifetimeXp: prev.user.lifetimeXp + xpGain,
+            coins: nextCoins,
+            lifetimeCoins: prev.user.lifetimeCoins + coinGain,
+            levelProgress: Math.min(99, prev.user.levelProgress + (alreadySolved ? 0 : 6)),
+          },
+          ledger: nextLedger,
+          leaderboard: nextLeaderboard,
+          achievements,
+        };
+      });
+
+      if (toastMsg) {
+        const msg = toastMsg as { title: string; desc: string };
+        pushToast(msg.title, msg.desc, 'success');
+      }
+      if (achievementMsg) {
+        pushToast(`Achievement unlocked: ${achievementMsg}`, 'View it in Achievements.', 'gold');
+      }
+    },
+    [pushToast]
+  );
+
+  const advanceCourseLesson = useCallback(
+    (courseId: string) => {
+      setState((prev) => ({
+        ...prev,
+        courses: prev.courses.map((c) => {
+          if (c.id !== courseId) return c;
+          const nextPct = Math.min(100, c.progress + 7);
+          const nextLesson = c.nextLesson + 1;
+          return {
+            ...c,
+            progress: nextPct,
+            nextLesson,
+            tag: `${c.tag.split('·')[0].trim()} · ${nextPct}% COMPLETE`,
+            ctaLabel: nextPct >= 100 ? 'Review Completed Course' : `Continue Lesson ${nextLesson}`,
+          };
+        }),
+        user: {
+          ...prev.user,
+          hoursTotal: Number((prev.user.hoursTotal + 0.5).toFixed(1)),
+          hoursThisWeek: Number((prev.user.hoursThisWeek + 0.5).toFixed(1)),
+          seasonXp: prev.user.seasonXp + 50,
+          lifetimeXp: prev.user.lifetimeXp + 50,
+        },
+      }));
+      pushToast('Lesson progress saved', '+50 XP added to your learning track.', 'success');
+    },
+    [pushToast]
+  );
+
+  const toggleGoal = useCallback((goalId: string) => {
+    setState((prev) => ({
+      ...prev,
+      goals: prev.goals.map((g) =>
+        g.id === goalId
+          ? { ...g, completed: !g.completed, statusLabel: !g.completed ? 'DONE' : 'TODAY' }
+          : g
+      ),
+    }));
+  }, []);
+
+  const createProject = useCallback(
+    (title: string, stack: string, description: string) => {
+      const cleanTitle = title.trim();
+      if (!cleanTitle) return;
+      const slug = cleanTitle.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+      const newProj: ProjectWorkspace = {
+        id: `proj-${Date.now()}`,
+        title: cleanTitle,
+        stack: stack.trim().toUpperCase() || 'TYPESCRIPT · FULL-STACK',
+        status: 'IN PROGRESS',
+        description: description.trim() || 'Production engineering repository with automated test suites.',
+        milestoneLabel: 'Milestone 1/4',
+        progress: 12,
+        ctaLabel: 'Resume Build',
+        repoSlug: `kael_dev/${slug}`,
+      };
+      setState((prev) => ({ ...prev, projects: [newProj, ...prev.projects] }));
+      pushToast('Workspace created', `${cleanTitle} is ready to build.`, 'success');
+    },
+    [pushToast]
+  );
+
+  const advanceProject = useCallback(
+    (projectId: string) => {
+      setState((prev) => {
+        const proj = prev.projects.find((p) => p.id === projectId);
+        if (!proj) return prev;
+        const isSubmitting = proj.progress >= 90 && !proj.submitted;
+        const nextProgress = isSubmitting ? 100 : Math.min(100, proj.progress + 18);
+        return {
+          ...prev,
+          projects: prev.projects.map((p) =>
+            p.id !== projectId
+              ? p
+              : {
+                  ...p,
+                  progress: nextProgress,
+                  submitted: isSubmitting || nextProgress === 100,
+                  status: nextProgress === 100 ? 'CI PASSING' : p.status,
+                  milestoneLabel: nextProgress === 100 ? 'Merged · Complete' : p.milestoneLabel,
+                  ctaLabel: nextProgress === 100 ? 'View Verified PR' : nextProgress >= 90 ? 'Submit PR' : 'Resume Build',
+                }
+          ),
+          user: isSubmitting
+            ? {
+                ...prev.user,
+                coins: prev.user.coins + 200,
+                lifetimeCoins: prev.user.lifetimeCoins + 200,
+                seasonXp: prev.user.seasonXp + 180,
+                lifetimeXp: prev.user.lifetimeXp + 180,
+              }
+            : prev.user,
+          ledger: isSubmitting
+            ? [
+                {
+                  id: `led-${Date.now()}`,
+                  title: `PR Merged: ${proj.title}`,
+                  timestamp: 'Just now',
+                  amount: 200,
+                },
+                ...prev.ledger,
+              ]
+            : prev.ledger,
+        };
+      });
+      pushToast('Workspace updated', 'Progress synced to your engineering profile.', 'success');
+    },
+    [pushToast]
+  );
+
+  const joinChallenge = useCallback(
+    (challengeId: string) => {
+      const target = state.challenges.find((c) => c.id === challengeId);
+      if (!target) return;
+      setState((prev) => ({
+        ...prev,
+        activeProblemId: target.problemId,
+        challenges: prev.challenges.map((c) =>
+          c.id === challengeId ? { ...c, joined: true } : c
+        ),
+      }));
+      setActiveView('practice-center');
+      pushToast(`Entered ${target.title}`, 'IDE loaded with challenge tests.', 'gold');
+    },
+    [state.challenges, pushToast]
+  );
+
+  const recordMcqReward = useCallback(
+    (xpEarned: number, coinsEarned: number, correctCount: number, total: number) => {
+      setState((prev) => {
+        const res = unlockAchievementInState(prev.achievements, 'arena-sprinter', 1);
+        const nextSeasonXp = prev.user.seasonXp + xpEarned;
+        return {
+          ...prev,
+          user: {
+            ...prev.user,
+            seasonXp: nextSeasonXp,
+            lifetimeXp: prev.user.lifetimeXp + xpEarned,
+            coins: prev.user.coins + coinsEarned,
+            lifetimeCoins: prev.user.lifetimeCoins + coinsEarned,
+            arenaRating: prev.user.arenaRating + correctCount * 12,
+          },
+          ledger: [
+            {
+              id: `led-${Date.now()}`,
+              title: `MCQ Arena Sprint (${correctCount}/${total})`,
+              timestamp: 'Just now',
+              amount: coinsEarned,
+            },
+            ...prev.ledger,
+          ],
+          leaderboard: prev.leaderboard
+            .map((e) => (e.isYou ? { ...e, xp: nextSeasonXp } : e))
+            .sort((a, b) => b.xp - a.xp),
+          achievements: res.list,
+        };
+      });
+      pushToast(
+        'Sprint complete!',
+        `${correctCount}/${total} correct · +${xpEarned} XP · +${coinsEarned} Coins.`,
+        'success'
+      );
+    },
+    [pushToast]
+  );
+
+  const sendThreadMessage = useCallback((threadId: string, text: string) => {
+    const clean = text.trim();
+    if (!clean) return;
+    setState((prev) => ({
+      ...prev,
+      threads: prev.threads.map((t) =>
+        t.id !== threadId
+          ? t
+          : {
+              ...t,
+              unread: 0,
+              messages: [
+                ...t.messages,
+                {
+                  id: `msg-${Date.now()}`,
+                  sender: prev.user.handle,
+                  initials: prev.user.initials,
+                  timestamp: 'Just now',
+                  text: clean,
+                  isYou: true,
+                },
+              ],
+            }
+      ),
+    }));
+  }, []);
+
+  const markThreadRead = useCallback((threadId: string) => {
+    setState((prev) => ({
+      ...prev,
+      threads: prev.threads.map((t) => (t.id === threadId ? { ...t, unread: 0 } : t)),
+    }));
+  }, []);
+
+  const togglePartyJoin = useCallback(
+    (partyId: string) => {
+      const target = state.parties.find((p) => p.id === partyId);
+      if (!target) return;
+      if (target.joined) {
+        setActiveView('voice-room');
+        return;
+      }
+      setState((prev) => ({
+        ...prev,
+        parties: prev.parties.map((p) =>
+          p.id !== partyId ? p : { ...p, requested: !p.requested }
+        ),
+      }));
+      pushToast(
+        target.requested ? 'Join request withdrawn' : 'Join request sent',
+        target.requested ? undefined : `Moderators in ${target.name} notified.`,
+        'gold'
+      );
+    },
+    [state.parties, pushToast]
+  );
+
+  const createParty = useCallback(
+    (name: string, stack: string, description: string) => {
+      const cleanName = name.trim();
+      if (!cleanName) return;
+      const newParty: PartySquad = {
+        id: `party-${Date.now()}`,
+        name: cleanName,
+        status: 'YOUR SQUAD',
+        membersCurrent: 1,
+        membersMax: 5,
+        description: description.trim() || 'Collaborative systems engineering squad.',
+        stack: stack.trim() || 'TypeScript · Rust',
+        joined: true,
+        requested: false,
+        xpBonus: '+25% Co-Op XP',
+      };
+      setState((prev) => ({ ...prev, parties: [newParty, ...prev.parties] }));
+      pushToast('Party created', `${cleanName} lobby is now open.`, 'success');
+    },
+    [pushToast]
+  );
+
+  const sendVoiceMessage = useCallback((text: string) => {
+    const clean = text.trim();
+    if (!clean) return;
+    setState((prev) => ({
+      ...prev,
+      voiceThread: [
+        ...prev.voiceThread,
+        {
+          id: `vt-${Date.now()}`,
+          sender: prev.user.handle,
+          initials: prev.user.initials,
+          timestamp: 'Just now',
+          text: clean,
+          isYou: true,
+        },
+      ],
+    }));
+  }, []);
+
+  const updateScratchpad = useCallback((content: string) => {
+    setState((prev) => ({ ...prev, scratchpad: content }));
+  }, []);
+
+  const claimDailyCoins = useCallback(() => {
+    const today = new Date().toISOString().slice(0, 10);
+    if (state.user.dailyClaimedDate === today) {
+      pushToast('Already claimed today', 'Come back tomorrow for your next streak bonus.', 'gold');
+      return;
+    }
+    setState((prev) => ({
+      ...prev,
+      user: {
+        ...prev.user,
+        coins: prev.user.coins + 75,
+        lifetimeCoins: prev.user.lifetimeCoins + 75,
+        streakDays: prev.user.streakDays + 1,
+        dailyClaimedDate: today,
+      },
+      ledger: [
+        {
+          id: `led-${Date.now()}`,
+          title: `Daily Streak Bonus (${prev.user.streakDays + 1}-Day)`,
+          timestamp: 'Just now',
+          amount: 75,
+        },
+        ...prev.ledger,
+      ],
+    }));
+    pushToast('+75 Code Coins claimed!', 'Streak extended by 1 day.', 'success');
+  }, [state.user.dailyClaimedDate, pushToast]);
+
+  const redeemStoreItem = useCallback(
+    (itemId: string) => {
+      const item = STORE_ITEMS.find((i) => i.id === itemId);
+      if (!item) return;
+      if (state.redeemedIds.includes(itemId)) return;
+      if (state.user.coins < item.cost) {
+        pushToast('Insufficient Code Coins', `You need ${item.cost - state.user.coins} more coins.`, 'error');
+        return;
+      }
+      setState((prev) => {
+        const res = unlockAchievementInState(prev.achievements, 'treasury-patron', 1);
+        return {
+          ...prev,
+          user: { ...prev.user, coins: prev.user.coins - item.cost },
+          redeemedIds: [...prev.redeemedIds, item.id],
+          ledger: [
+            {
+              id: `led-${Date.now()}`,
+              title: `Redeemed: ${item.title}`,
+              timestamp: 'Just now',
+              amount: -item.cost,
+            },
+            ...prev.ledger,
+          ],
+          achievements: res.list,
+        };
+      });
+      pushToast(`Redeemed ${item.title}`, `${item.cost.toLocaleString()} coins deducted.`, 'success');
+    },
+    [state.redeemedIds, state.user.coins, pushToast]
+  );
+
+  const updateProfile = useCallback(
+    (updates: Partial<Pick<UserProfile, 'name' | 'handle' | 'title' | 'bio' | 'verifiedStacks'>>) => {
+      setState((prev) => {
+        const nextName = updates.name ?? prev.user.name;
+        const initials = nextName
+          .split(/\s+/)
+          .filter(Boolean)
+          .slice(0, 2)
+          .map((w) => w[0]?.toUpperCase() ?? '')
+          .join('') || prev.user.initials;
+        return {
+          ...prev,
+          user: { ...prev.user, ...updates, initials },
+          leaderboard: prev.leaderboard.map((e) =>
+            e.isYou
+              ? { ...e, name: nextName, handle: updates.handle ?? e.handle }
+              : e
+          ),
+        };
+      });
+      pushToast('Profile updated', 'Changes saved to your developer card.', 'success');
+    },
+    [pushToast]
+  );
+
+  const updateSettings = useCallback(
+    (updates: Partial<UserSettings>) => {
+      setState((prev) => ({
+        ...prev,
+        settings: { ...prev.settings, ...updates },
+      }));
+      if (updates.compactSidebarDefault !== undefined) {
+        setSidebarCompact(updates.compactSidebarDefault);
+      }
+    },
+    []
+  );
+
+  const markAllNotificationsRead = useCallback(() => {
+    setState((prev) => ({
+      ...prev,
+      notifications: prev.notifications.map((n) => ({ ...n, read: true })),
+    }));
+  }, []);
+
+  const resetDemoData = useCallback(() => {
+    localStorage.removeItem(STORAGE_KEY);
+    const fresh = getDefaultState();
+    setState(fresh);
+    setSidebarCompact(false);
+    pushToast('Workspace reset', 'All local demo progress restored to initial state.', 'gold');
+  }, [pushToast]);
+
+  const unreadMessagesCount = useMemo(
+    () => state.threads.reduce((acc, t) => acc + t.unread, 0),
+    [state.threads]
+  );
+  const activeChallengesCount = useMemo(
+    () => state.challenges.filter((c) => c.category !== 'ARCHIVE').length,
+    [state.challenges]
+  );
+  const unreadNotificationsCount = useMemo(
+    () => state.notifications.filter((n) => !n.read).length,
+    [state.notifications]
+  );
+
+  const enrollOrAdvanceCatalogCourse = useCallback(
+    (courseId: string) => {
+      let msg = { title: 'Course updated', desc: '' };
+      setState((prev) => {
+        const target = prev.catalogCourses.find((c) => c.id === courseId);
+        if (!target) return prev;
+        if (!target.enrolled) {
+          msg = { title: `Enrolled in ${target.title}`, desc: 'Added to your active learning track.' };
+          return {
+            ...prev,
+            catalogCourses: prev.catalogCourses.map((c) =>
+              c.id === courseId ? { ...c, enrolled: true, lessonsCompleted: 1 } : c
+            ),
+            user: { ...prev.user, coursesInProgress: prev.user.coursesInProgress + 1 },
+          };
+        }
+        const nextCompleted = Math.min(target.lessonsTotal, target.lessonsCompleted + 1);
+        const justFinished = target.lessonsCompleted < target.lessonsTotal && nextCompleted === target.lessonsTotal;
+        msg = justFinished
+          ? { title: `Completed ${target.title}!`, desc: `Earned +${target.xpReward} XP.` }
+          : { title: 'Lesson completed', desc: `${nextCompleted}/${target.lessonsTotal} lessons finished · +40 XP.` };
+        return {
+          ...prev,
+          catalogCourses: prev.catalogCourses.map((c) =>
+            c.id === courseId ? { ...c, lessonsCompleted: nextCompleted } : c
+          ),
+          user: {
+            ...prev.user,
+            hoursTotal: Number((prev.user.hoursTotal + 0.5).toFixed(1)),
+            hoursThisWeek: Number((prev.user.hoursThisWeek + 0.5).toFixed(1)),
+            seasonXp: prev.user.seasonXp + (justFinished ? target.xpReward : 40),
+            lifetimeXp: prev.user.lifetimeXp + (justFinished ? target.xpReward : 40),
+            coursesCompleted: justFinished ? prev.user.coursesCompleted + 1 : prev.user.coursesCompleted,
+          },
+        };
+      });
+      pushToast(msg.title, msg.desc, 'success');
+    },
+    [pushToast]
+  );
+
+  const togglePathStage = useCallback((pathId: string, stageId: string) => {
+    setState((prev) => ({
+      ...prev,
+      learningPaths: prev.learningPaths.map((p) =>
+        p.id !== pathId
+          ? p
+          : {
+              ...p,
+              stages: p.stages.map((s) =>
+                s.id === stageId ? { ...s, completed: !s.completed } : s
+              ),
+            }
+      ),
+    }));
+  }, []);
+
+  const cycleExternalCourseStatus = useCallback((courseId: string) => {
+    const order: ExternalCourse['status'][] = ['Not Started', 'In Progress', 'Completed'];
+    setState((prev) => ({
+      ...prev,
+      externalCourses: prev.externalCourses.map((c) => {
+        if (c.id !== courseId) return c;
+        const nextIdx = (order.indexOf(c.status) + 1) % order.length;
+        return { ...c, status: order[nextIdx] };
+      }),
+    }));
+  }, []);
+
+  const addExternalCourse = useCallback(
+    (title: string, provider: string, topic: string, duration: string, url: string, notes: string) => {
+      const cleanTitle = title.trim();
+      if (!cleanTitle) return;
+      const safeUrl = url.trim().startsWith('http') ? url.trim() : `https://${url.trim() || 'example.com'}`;
+      const newCourse: ExternalCourse = {
+        id: `ext-${Date.now()}`,
+        title: cleanTitle,
+        provider: provider.trim() || 'Self-Paced',
+        topic: topic.trim() || 'Engineering',
+        duration: duration.trim() || 'Self-paced',
+        url: safeUrl,
+        status: 'Not Started',
+        notes: notes.trim(),
+      };
+      setState((prev) => ({ ...prev, externalCourses: [newCourse, ...prev.externalCourses] }));
+      pushToast('External course added', `${cleanTitle} saved to your tracker.`, 'success');
+    },
+    [pushToast]
+  );
+
+  const appendMentorMessage = useCallback((msg: MentorMessage) => {
+    setState((prev) => ({ ...prev, mentorMessages: [...prev.mentorMessages, msg] }));
+  }, []);
+
+  const clearMentorMessages = useCallback(() => {
+    setState((prev) => ({ ...prev, mentorMessages: INITIAL_MENTOR_MESSAGES }));
+  }, []);
+
+  const askMentorAbout = useCallback((prompt: string) => {
+    setMentorPrefill(prompt);
+    setActiveView('ai-mentor');
+    setMobileMenuOpen(false);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, []);
+
+  const value: CodeVerseContextValue = {
+    ...state,
+    activeView,
+    navigate,
+    sidebarCompact,
+    setSidebarCompact,
+    mobileMenuOpen,
+    setMobileMenuOpen,
+    toasts,
+    dismissToast,
+    pushToast,
+    openProblem,
+    updateCodeDraft,
+    runProblemTests,
+    submitProblemSolution,
+    advanceCourseLesson,
+    toggleGoal,
+    enrollOrAdvanceCatalogCourse,
+    togglePathStage,
+    cycleExternalCourseStatus,
+    addExternalCourse,
+    appendMentorMessage,
+    clearMentorMessages,
+    mentorPrefill,
+    setMentorPrefill,
+    askMentorAbout,
+    createProject,
+    advanceProject,
+    joinChallenge,
+    recordMcqReward,
+    sendThreadMessage,
+    markThreadRead,
+    togglePartyJoin,
+    createParty,
+    voiceParticipants: INITIAL_VOICE_PARTICIPANTS,
+    sendVoiceMessage,
+    updateScratchpad,
+    claimDailyCoins,
+    redeemStoreItem,
+    updateProfile,
+    updateSettings,
+    markAllNotificationsRead,
+    resetDemoData,
+    unreadMessagesCount,
+    activeChallengesCount,
+    unreadNotificationsCount,
+  };
+
+  return <CodeVerseContext.Provider value={value}>{children}</CodeVerseContext.Provider>;
+};
+
+export function useCodeVerse() {
+  const ctx = useContext(CodeVerseContext);
+  if (!ctx) {
+    throw new Error('useCodeVerse must be used inside CodeVerseProvider');
+  }
+  return ctx;
+}

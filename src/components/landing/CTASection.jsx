@@ -6,9 +6,9 @@ import { cn } from '@/lib/utils';
 export function CTASection() {
   return (
     <section className="py-24 relative overflow-hidden">
-      <div className="absolute inset-0 bg-gradient-to-br from-teal/20 to-dark/80" />
+      <div className="absolute inset-0 bg-gradient-to-br from-amber/20 to-dark/80" />
       <div className="absolute top-0 left-1/4 w-72 h-72 rounded-full bg-rust/20 blur-[100px]" />
-      <div className="absolute bottom-0 right-1/4 w-72 h-72 rounded-full bg-teal/20 blur-[100px]" />
+      <div className="absolute bottom-0 right-1/4 w-72 h-72 rounded-full bg-amber/20 blur-[100px]" />
 
       <div className="max-w-4xl mx-auto px-6 relative z-10 text-center">
         <div className="glass-panel p-10 md:p-16 rounded-3xl border border-white/20">

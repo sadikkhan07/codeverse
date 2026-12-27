@@ -28,7 +28,7 @@ const COMMUNITY_FEATURES = [
 export function CommunitySection() {
   return (
     <section className="py-24 bg-white/5 relative overflow-hidden">
-      <div className="absolute top-0 left-1/4 w-64 h-64 rounded-full bg-teal/10 blur-[100px]" />
+      <div className="absolute top-0 left-1/4 w-64 h-64 rounded-full bg-amber/10 blur-[100px]" />
       <div className="absolute bottom-0 right-1/4 w-64 h-64 rounded-full bg-rust/10 blur-[100px]" />
 
       <div className="max-w-7xl mx-auto px-6 relative z-10">
@@ -55,7 +55,7 @@ export function CommunitySection() {
           </div>
 
           <div className="glass-panel p-8 rounded-3xl relative overflow-hidden">
-            <div className="absolute top-0 right-0 w-40 h-40 rounded-full bg-teal/20 blur-[80px] -mt-10 -mr-10" />
+            <div className="absolute top-0 right-0 w-40 h-40 rounded-full bg-amber/20 blur-[80px] -mt-10 -mr-10" />
             <div className="relative z-10">
               <h3 className="text-xl font-medium text-warm mb-6">Start your journey</h3>
               <p className="text-slate/60 text-sm leading-relaxed mb-8">

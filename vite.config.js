@@ -8,6 +8,16 @@ export default defineConfig({
     },
   },
   esbuild: {
-    loader: 'jsx',
+    loader: 'tsx',
+    include: /src\/.*\.[jt]sx?$/,
+  },
+  optimizeDeps: {
+    esbuildOptions: {
+      loader: {
+        '.js': 'tsx',
+        '.ts': 'tsx',
+        '.tsx': 'tsx',
+      },
+    },
   },
 });
