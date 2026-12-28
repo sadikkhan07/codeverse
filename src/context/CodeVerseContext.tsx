@@ -110,9 +110,15 @@ function loadState(): PersistedState {
     if (!raw) return getDefaultState();
     const parsed = JSON.parse(raw) as Partial<PersistedState>;
     const defaults = getDefaultState();
+    const savedCourses = new Map((Array.isArray(parsed.catalogCourses) ? parsed.catalogCourses : []).map((c) => [c.id, c]));
     return {
       ...defaults,
       ...parsed,
+      // Keep the catalog in sync with the seed while preserving saved enrollment/progress.
+      catalogCourses: defaults.catalogCourses.map((c) => {
+        const saved = savedCourses.get(c.id);
+        return saved ? { ...c, enrolled: saved.enrolled ?? c.enrolled, lessonsCompleted: saved.lessonsCompleted ?? c.lessonsCompleted } : c;
+      }),
       user: { ...defaults.user, ...parsed.user },
       settings: { ...defaults.settings, ...parsed.settings },
       codeDrafts: { ...defaults.codeDrafts, ...parsed.codeDrafts },
@@ -843,7 +849,7 @@ export const CodeVerseProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         id: `ext-${Date.now()}`,
         title: cleanTitle,
         provider: provider.trim() || 'Self-Paced',
-        topic: topic.trim() || 'Engineering',
+        topics: ['fullstack'],
         duration: duration.trim() || 'Self-paced',
         url: safeUrl,
         status: 'Not Started',

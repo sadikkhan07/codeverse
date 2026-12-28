@@ -1,7 +1,10 @@
 import React from 'react';
+import { TechLogos } from './TechLogo';
 import {
+  ArrowLeft,
   Award,
   BarChart3,
+  Check,
   Bell,
   BookOpen,
   CheckCircle2,
@@ -58,7 +61,10 @@ import {
 } from 'lucide-react';
 
 const ICON_MAP: Record<string, React.ComponentType<{ className?: string; strokeWidth?: number }>> = {
+  ...TechLogos,
+  'arrow-left': ArrowLeft,
   award: Award,
+  check: Check,
   'bar-chart-3': BarChart3,
   bell: Bell,
   'book-open': BookOpen,

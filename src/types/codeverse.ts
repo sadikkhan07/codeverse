@@ -270,14 +270,16 @@ export interface ToastMessage {
 export interface CatalogCourse {
   id: string;
   title: string;
-  category: 'Frontend' | 'Systems' | 'Backend' | 'DSA' | 'DevOps';
+  language: 'C' | 'C++' | 'Java' | 'Python' | 'JavaScript' | 'TypeScript' | 'Go' | 'Rust' | 'Kotlin' | 'Swift' | 'HTML' | 'CSS' | 'SQL';
   level: 'Beginner' | 'Intermediate' | 'Advanced';
+  topics: CourseTopic[];
   lessonsTotal: number;
   lessonsCompleted: number;
   durationHours: number;
   description: string;
   enrolled: boolean;
   xpReward: number;
+  logo: string; // lucide-react icon name
 }
 
 export interface LearningPathStage {
@@ -316,7 +318,7 @@ export interface ExternalCourse {
   id: string;
   title: string;
   provider: string;
-  topic: string;
+  topics: CourseTopic[];
   duration: string;
   url: string;
   status: 'Not Started' | 'In Progress' | 'Completed';
@@ -331,4 +333,127 @@ export interface MentorMessage {
   text: string;
   timestamp: string;
   mode?: MentorMode;
+}
+
+export type CourseTopic =
+  | 'syntax'
+  | 'functions'
+  | 'objects'
+  | 'asynchronous'
+  | 'reactivity'
+  | 'components'
+  | 'props-state'
+  | 'hooks'
+  | 'context-api'
+  | 'routing'
+  | 'styling'
+  | 'testing'
+  | 'types'
+  | 'generics'
+  | 'memory-safety'
+  | 'concurrency'
+  | 'ownership'
+  | 'lifetimes'
+  | 'borrowing'
+  | 'error-handling'
+  | 'parallelism'
+  | 'distributed'
+  | 'raft'
+  | 'auth'
+  | 'api-gateway'
+  | 'indexing'
+  | 'migrations'
+  | 'cqrs'
+  | 'devops'
+  | 'docker'
+  | 'kubernetes'
+  | 'ci-cd'
+  | 'testing-infra'
+  | 'linux'
+  | 'networking'
+  | 'algorithms'
+  | 'data-structures'
+  | 'graphs'
+  | 'dp'
+  | 'dsa'
+  | 'web-perf'
+  | 'rendering'
+  | 'animation'
+  | 'canvas'
+  | 'webgl'
+  | 'server-components'
+  | 'isr'
+  | 'ssr'
+  | 'graphql'
+  | 'rest'
+  | 'tutorial'
+  | 'api-design'
+  | 'oauth'
+  | 'security'
+  | 'multithreading'
+  | 'android'
+  | 'swiftui'
+  | 'markup'
+  | 'semantics'
+  | 'accessibility'
+  | 'layout'
+  | 'responsive'
+  | 'queries'
+  | 'joins'
+  | 'consensus'
+  | 'database'
+  | 'sql'
+  | 'fullstack'
+  | 'react'
+  | 'compilers'
+  | 'parsers'
+  | 'lexing'
+  | 'nfa'
+  | 'dfa'
+  | 'cache'
+  | 'cdn'
+  | 'logging'
+  | 'monitoring'
+  | 'state-management'
+  | 'flexbox'
+  | 'grid'
+  | 'inheritance'
+  | 'collections'
+  | 'exception-handling'
+  | 'streams'
+  | 'null-safety'
+  | 'blocks'
+  | 'modules'
+  | 'metaprogramming'
+  | 'aggregation'
+  | 'transactions'
+  | 'variance'
+  | 'inference'
+  | 'animation'
+  | 'dark-mode'
+  | 'custom-themes'
+  | 'templates'
+  | 'variables'
+  | 'pointers'
+  | 'memory-management'
+  | 'loops'
+  | 'arrays'
+  | 'strings'
+  | 'STL'
+  | 'oop'
+  | 'coroutines'
+  | 'functional'
+  | 'performance';
+
+export interface LearningPathItem {
+  id: string;
+  title: string;
+  description: string;
+}
+
+export interface HubResourceItem {
+  id: string;
+  title: string;
+  category: string;
+  readTime: string;
 }

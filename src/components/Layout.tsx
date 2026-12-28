@@ -170,14 +170,14 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
       .filter(
         (c) =>
           c.title.toLowerCase().includes(q) ||
-          c.category.toLowerCase().includes(q) ||
-          c.level.toLowerCase().includes(q)
+          c.language.toLowerCase().includes(q) ||
+          c.topics.some((t) => t.toLowerCase().includes(q))
       )
       .map((c) => ({
         id: `course-${c.id}`,
         label: c.title,
-        meta: `Course · ${c.category}`,
-        icon: 'book-open',
+        meta: `Course · ${c.language}`,
+        icon: c.logo ? c.logo : 'book-open',
         action: () => {
           navigate('main-courses');
           setSearchQuery('');
@@ -221,7 +221,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
         (e) =>
           e.title.toLowerCase().includes(q) ||
           e.provider.toLowerCase().includes(q) ||
-          e.topic.toLowerCase().includes(q)
+          e.topics.some((t) => t.toLowerCase().includes(q))
       )
       .map((e) => ({
         id: `ext-${e.id}`,

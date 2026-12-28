@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Icon } from '../components/Icon';
 import { useCodeVerse } from '../context/CodeVerseContext';
-import type { ExternalCourse } from '../types/codeverse';
+import type { ExternalCourse, CourseTopic } from '../types/codeverse';
 
 const STATUS_FILTERS: Array<'All' | ExternalCourse['status']> = [
   'All',
@@ -27,10 +27,10 @@ export const ExternalCoursesPage: React.FC = () => {
   const [statusFilter, setStatusFilter] = useState<'All' | ExternalCourse['status']>('All');
   const [query, setQuery] = useState('');
   const [modalOpen, setModalOpen] = useState(false);
+  const [selectedTopic, setSelectedTopic] = useState<CourseTopic | 'All'>('All');
 
   const [title, setTitle] = useState('');
   const [provider, setProvider] = useState('');
-  const [topic, setTopic] = useState('');
   const [duration, setDuration] = useState('');
   const [url, setUrl] = useState('');
   const [notes, setNotes] = useState('');
@@ -51,24 +51,35 @@ export const ExternalCoursesPage: React.FC = () => {
     return { total: externalCourses.length, inProgress, completed };
   }, [externalCourses]);
 
+  const allExternalTopics = useMemo(() => {
+    const topics = new Set<CourseTopic>();
+    externalCourses.forEach((c) => {
+      if (c.topics) {
+        c.topics.forEach((t) => topics.add(t));
+      }
+    });
+    return Array.from(topics);
+  }, [externalCourses]);
+
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     return externalCourses.filter((course) => {
       const matchesStatus = statusFilter === 'All' || course.status === statusFilter;
+      const matchesTopic =
+        selectedTopic === 'All' || course.topics.includes(selectedTopic);
       const matchesQuery =
         !q ||
         course.title.toLowerCase().includes(q) ||
         course.provider.toLowerCase().includes(q) ||
-        course.topic.toLowerCase().includes(q) ||
+        course.topics.some((t) => t.toLowerCase().includes(q)) ||
         course.notes.toLowerCase().includes(q);
-      return matchesStatus && matchesQuery;
+      return matchesStatus && matchesTopic && matchesQuery;
     });
-  }, [externalCourses, statusFilter, query]);
+  }, [externalCourses, statusFilter, selectedTopic, query]);
 
   const resetForm = () => {
     setTitle('');
     setProvider('');
-    setTopic('');
     setDuration('');
     setUrl('');
     setNotes('');
@@ -91,7 +102,12 @@ export const ExternalCoursesPage: React.FC = () => {
         return;
       }
     }
-    addExternalCourse(title, provider, topic, duration, url, notes);
+    const primaryTopic = externalCourses.length < 5
+      ? 'dsa'
+      : externalCourses.some((c) => c.topics.includes('dsa'))
+        ? 'dsa'
+        : 'fullstack';
+    addExternalCourse(title, provider, primaryTopic, duration, url, notes);
     resetForm();
     setModalOpen(false);
   };
@@ -165,12 +181,30 @@ export const ExternalCoursesPage: React.FC = () => {
                 aria-selected={active}
                 onClick={() => setStatusFilter(status)}
                 className={`px-3.5 py-2 rounded-lg font-label text-xs font-semibold border transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
-                  active
-                    ? 'bg-primary text-on-primary border-primary'
-                    : 'bg-ss-charcoal/80 text-text-secondary hud-border hover:text-text-primary hover:border-primary/40'
+                  active ? 'bg-primary text-on-primary border-primary' : 'bg-ss-charcoal/80 text-text-secondary hud-border hover:text-text-primary hover:border-primary/40'
                 }`}
               >
                 {status}
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 md:pb-0">
+          {allExternalTopics.map((topic) => {
+            const active = selectedTopic === topic;
+            return (
+              <button
+                key={topic}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setSelectedTopic(topic)}
+                className={`px-2.5 py-1.5 rounded-lg font-mono text-[10px] font-semibold text-xs border transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                  active ? 'bg-primary text-on-primary' : 'bg-ss-charcoal/80 text-text-secondary hud-border hover:text-text-primary hover:border-primary/40'
+                }`}
+              >
+                {topic}
               </button>
             );
           })}
@@ -215,6 +249,18 @@ export const ExternalCoursesPage: React.FC = () => {
                   ? 'border-highlight/45 text-highlight hover:bg-highlight/10'
                   : 'hud-border text-text-secondary hover:text-text-primary hover:border-primary/40';
 
+            // Display first 3 topics as tags
+            const topicTags = course.topics
+              ?.slice(0, 3)
+              .map((t) => (
+                <span
+                  key={t}
+                  className="inline-flex items-center gap-0.5 rounded-full bg-ss-charcoal/50 text-text-secondary text-[10px] font-mono px-1.5 py-0.5"
+                >
+                  {t}
+                </span>
+              )) || [];
+
             return (
               <article
                 key={course.id}
@@ -231,7 +277,11 @@ export const ExternalCoursesPage: React.FC = () => {
                     {course.title}
                   </h2>
 
-                  <p className="font-mono text-xs text-text-muted">{course.topic}</p>
+                  <p className="font-mono text-xs text-text-muted">
+                    {topicTags.length > 0 ? (
+                      <span>{topicTags.map((t) => t).join(' ')}</span>
+                    ) : 'Topics covered'}
+                  </p>
 
                   {course.notes && (
                     <p className="font-body text-sm text-text-secondary leading-relaxed mt-1">
@@ -270,154 +320,6 @@ export const ExternalCoursesPage: React.FC = () => {
             );
           })}
         </section>
-      )}
-
-      {/* Add External Course Modal */}
-      {modalOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="add-external-course-title"
-        >
-          <button
-            type="button"
-            aria-label="Close modal overlay"
-            onClick={() => setModalOpen(false)}
-            className="fixed inset-0 bg-black/70 backdrop-blur-sm cursor-pointer"
-          />
-          <form
-            onSubmit={handleSubmit}
-            className="relative z-10 w-full max-w-lg hud-glass rounded-2xl border hud-border shadow-2xl p-6 flex flex-col gap-4"
-          >
-            <div className="flex items-center justify-between border-b hud-border pb-3">
-              <h2
-                id="add-external-course-title"
-                className="font-headline text-xl font-semibold text-text-primary"
-              >
-                Add External Course
-              </h2>
-              <button
-                type="button"
-                onClick={() => setModalOpen(false)}
-                aria-label="Close modal"
-                className="w-8 h-8 inline-flex items-center justify-center rounded-lg bg-ss-charcoal border hud-border text-text-secondary hover:text-text-primary cursor-pointer"
-              >
-                <Icon name="x" className="w-4 h-4" />
-              </button>
-            </div>
-
-            {formError && (
-              <p className="rounded-lg border border-error/50 bg-error/10 px-3 py-2 font-body text-xs text-error">
-                {formError}
-              </p>
-            )}
-
-            <div className="flex flex-col gap-1.5">
-              <label htmlFor="ext-title" className="font-mono text-xs font-semibold text-text-secondary">
-                COURSE TITLE *
-              </label>
-              <input
-                id="ext-title"
-                type="text"
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                placeholder="e.g., Operating Systems: Three Easy Pieces"
-                className="rounded-lg bg-ss-dark-roast border hud-border px-3 py-2 font-body text-sm text-text-primary placeholder:text-text-muted focus:outline-none focus:border-accent-gold"
-              />
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div className="flex flex-col gap-1.5">
-                <label htmlFor="ext-provider" className="font-mono text-xs font-semibold text-text-secondary">
-                  PROVIDER
-                </label>
-                <input
-                  id="ext-provider"
-                  type="text"
-                  value={provider}
-                  onChange={(e) => setProvider(e.target.value)}
-                  placeholder="e.g., UW-Madison"
-                  className="rounded-lg bg-ss-dark-roast border hud-border px-3 py-2 font-body text-sm text-text-primary placeholder:text-text-muted focus:outline-none focus:border-accent-gold"
-                />
-              </div>
-
-              <div className="flex flex-col gap-1.5">
-                <label htmlFor="ext-topic" className="font-mono text-xs font-semibold text-text-secondary">
-                  TOPIC
-                </label>
-                <input
-                  id="ext-topic"
-                  type="text"
-                  value={topic}
-                  onChange={(e) => setTopic(e.target.value)}
-                  placeholder="e.g., Operating Systems"
-                  className="rounded-lg bg-ss-dark-roast border hud-border px-3 py-2 font-body text-sm text-text-primary placeholder:text-text-muted focus:outline-none focus:border-accent-gold"
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div className="flex flex-col gap-1.5">
-                <label htmlFor="ext-duration" className="font-mono text-xs font-semibold text-text-secondary">
-                  DURATION
-                </label>
-                <input
-                  id="ext-duration"
-                  type="text"
-                  value={duration}
-                  onChange={(e) => setDuration(e.target.value)}
-                  placeholder="e.g., 18 chapters"
-                  className="rounded-lg bg-ss-dark-roast border hud-border px-3 py-2 font-body text-sm text-text-primary placeholder:text-text-muted focus:outline-none focus:border-accent-gold"
-                />
-              </div>
-
-              <div className="flex flex-col gap-1.5">
-                <label htmlFor="ext-url" className="font-mono text-xs font-semibold text-text-secondary">
-                  URL
-                </label>
-                <input
-                  id="ext-url"
-                  type="text"
-                  value={url}
-                  onChange={(e) => setUrl(e.target.value)}
-                  placeholder="https://pages.cs.wisc.edu/~remzi/OSTEP/"
-                  className="rounded-lg bg-ss-dark-roast border hud-border px-3 py-2 font-body text-sm text-text-primary placeholder:text-text-muted focus:outline-none focus:border-accent-gold"
-                />
-              </div>
-            </div>
-
-            <div className="flex flex-col gap-1.5">
-              <label htmlFor="ext-notes" className="font-mono text-xs font-semibold text-text-secondary">
-                NOTES
-              </label>
-              <textarea
-                id="ext-notes"
-                rows={3}
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-                placeholder="Key chapters, lab progress, or why you bookmarked it..."
-                className="rounded-lg bg-ss-dark-roast border hud-border px-3 py-2 font-body text-sm text-text-primary placeholder:text-text-muted focus:outline-none focus:border-accent-gold resize-none"
-              />
-            </div>
-
-            <div className="flex items-center justify-end gap-2 pt-2 border-t hud-border">
-              <button
-                type="button"
-                onClick={() => setModalOpen(false)}
-                className="px-4 py-2 rounded-lg bg-ss-charcoal border hud-border text-text-secondary hover:text-text-primary font-label text-sm font-semibold cursor-pointer whitespace-nowrap"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                className="px-4 py-2 rounded-lg bg-primary text-on-primary hover:bg-accent-amber font-label text-sm font-semibold cursor-pointer whitespace-nowrap"
-              >
-                Save Course
-              </button>
-            </div>
-          </form>
-        </div>
       )}
     </div>
   );
