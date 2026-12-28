@@ -12,6 +12,9 @@ import { JAVASCRIPT_TOPICS } from './courseTopicsJavaScript';
 import { JAVASCRIPT_TOPIC_QUIZZES } from './topicQuizzesJavaScript';
 import { JAVASCRIPT_CODE_PACKS_1 } from './codePacksJavaScript';
 import { JAVASCRIPT_CODE_PACKS_2 } from './codePacksJavaScriptAdvanced';
+import { EXTERNAL_TOPICS } from './courseTopicsExternal';
+import { EXTERNAL_TOPIC_QUIZZES } from './topicQuizzesExternal';
+import { EXTERNAL_TOPIC_CODE_PACKS } from './codePacksExternal';
 
 export type LessonDifficulty = 'Beginner' | 'Intermediate' | 'Advanced';
 export interface LessonSectionExample { title: string; code: string; language: string; explanation: string; output: string; why: string; }
@@ -91,6 +94,7 @@ const ALL_CODE_PACKS: Record<string, Record<string, import('./courseCodePacks').
     ...JAVASCRIPT_CODE_PACKS_1['cat-javascript'],
     ...JAVASCRIPT_CODE_PACKS_2['cat-javascript'],
   },
+  'ext-topics': EXTERNAL_TOPIC_CODE_PACKS,
 };
 
 const examplesByLang: Record<string, LessonSectionExample[]> = {
@@ -167,7 +171,7 @@ export const TOPICS: Record<string, TopicInfo> = {
   joins: { intro:'JOINs combine related rows across tables. They are essential for relational database design.', theory:['JOIN matches rows using keys (often foreign keys).','INNER JOIN returns only matches; LEFT JOIN keeps all left rows.','Correct ON conditions prevent duplicates and missing data.','Indexes on join keys improve performance.'], terms:[{term:'Primary key',def:'Unique identifier for a row.'},{term:'Foreign key',def:'A column referencing another table?s primary key.'},{term:'INNER JOIN',def:'Returns only matching rows.'},{term:'LEFT JOIN',def:'Keeps all left rows, even without matches.'}], visual:{title:'JOIN matching',kind:'flow',steps:['Read left row','Match right rows by ON','Combine columns','Output joined row'],note:'Wrong ON conditions produce wrong results.'}, realWorld:['Users with their orders.','Posts with comments/authors.','Reporting across related entities.'], mistakes:[{mistake:'Wrong or missing ON condition.',why:'Cartesian product or bad matches.',fix:'Join on the correct key relationship.'},{mistake:'Using INNER JOIN when LEFT JOIN is needed.',why:'Drops rows without matches.',fix:'Choose join type based on requirements.'}], summary:['JOINs connect related tables.','Use correct keys and join type.','Verify row counts after joins.'] },
 };
 
-const ALL_TOPICS: Record<string, TopicInfo> = { ...TOPICS, ...EXTRA_TOPICS, ...MORE_TOPICS, ...HTML_TOPICS, ...JAVASCRIPT_TOPICS };
+const ALL_TOPICS: Record<string, TopicInfo> = { ...TOPICS, ...EXTRA_TOPICS, ...MORE_TOPICS, ...HTML_TOPICS, ...JAVASCRIPT_TOPICS, ...EXTERNAL_TOPICS };
 
 function getTopicInfo(topic: string): TopicInfo {
   return ALL_TOPICS[topic] || {
@@ -267,6 +271,7 @@ export function getLessonContent(course: CatalogCourse, lessonNumber: number): L
     : getExamples(course.language).map((ex) => ({ ...ex, title: `${t}: ${ex.title}`, language: ex.language || exampleLanguage(ex.code, lang) }));
   const exercises: LessonExercise[] = pack ? pack.exercises : buildExercises(lang, topic, syn.syntax, examples);
   const quiz: LessonQuiz[] = (Array.isArray(info.quiz) && info.quiz.length ? info.quiz : null)
+    ?? EXTERNAL_TOPIC_QUIZZES[topic]
     ?? HTML_TOPIC_QUIZZES[topic]
     ?? JAVASCRIPT_TOPIC_QUIZZES[topic]
     ?? TOPIC_QUIZZES[topic]

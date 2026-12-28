@@ -323,6 +323,7 @@ export interface ExternalCourse {
   url: string;
   status: 'Not Started' | 'In Progress' | 'Completed';
   notes: string;
+  lessonsCompleted?: number;
 }
 
 export type MentorMode = 'general' | 'review' | 'architecture' | 'debug';

@@ -149,6 +149,7 @@ interface CodeVerseContextValue extends PersistedState {
   enrollOrAdvanceCatalogCourse: (courseId: string) => void;
   togglePathStage: (pathId: string, stageId: string) => void;
   cycleExternalCourseStatus: (courseId: string) => void;
+  advanceExternalCourseLesson: (courseId: string) => void;
   addExternalCourse: (title: string, provider: string, topic: string, duration: string, url: string, notes: string) => void;
   appendMentorMessage: (msg: MentorMessage) => void;
   clearMentorMessages: () => void;
@@ -840,6 +841,18 @@ export const CodeVerseProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     }));
   }, []);
 
+  const advanceExternalCourseLesson = useCallback((courseId: string) => {
+    setState((prev) => ({
+      ...prev,
+      externalCourses: prev.externalCourses.map((c) => {
+        if (c.id !== courseId) return c;
+        const planLen = (c.topics || []).length || 1;
+        const next = Math.min((c.lessonsCompleted || 0) + 1, planLen);
+        return { ...c, lessonsCompleted: next };
+      }),
+    }));
+  }, []);
+
   const addExternalCourse = useCallback(
     (title: string, provider: string, topic: string, duration: string, url: string, notes: string) => {
       const cleanTitle = title.trim();
@@ -896,6 +909,7 @@ export const CodeVerseProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     enrollOrAdvanceCatalogCourse,
     togglePathStage,
     cycleExternalCourseStatus,
+    advanceExternalCourseLesson,
     addExternalCourse,
     appendMentorMessage,
     clearMentorMessages,

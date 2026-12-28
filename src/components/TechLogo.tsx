@@ -7,6 +7,9 @@ import typescriptOriginal from 'devicon/icons/typescript/typescript-original.svg
 import pythonOriginal from 'devicon/icons/python/python-original.svg?raw';
 import goOriginal from 'devicon/icons/go/go-original.svg?raw';
 import rustOriginal from 'devicon/icons/rust/rust-original.svg?raw';
+import gitOriginal from 'devicon/icons/git/git-original.svg?raw';
+import kubernetesOriginal from 'devicon/icons/kubernetes/kubernetes-original.svg?raw';
+import linuxOriginal from 'devicon/icons/linux/linux-original.svg?raw';
 import kotlinOriginal from 'devicon/icons/kotlin/kotlin-original.svg?raw';
 import swiftOriginal from 'devicon/icons/swift/swift-original.svg?raw';
 import rubyOriginal from 'devicon/icons/ruby/ruby-original.svg?raw';
@@ -81,6 +84,9 @@ export const TechLogos: Record<string, React.FC<TechLogoProps>> = {
   html: makeTechLogo('HTML', htmlOriginal),
   react: makeTechLogo('React', reactOriginal),
   database: makeTechLogo('SQL', SQL_ORIGINAL),
+  git: makeTechLogo('Git', gitOriginal),
+  kubernetes: makeTechLogo('Kubernetes', kubernetesOriginal),
+  linux: makeTechLogo('Linux', linuxOriginal),
   palette: makeTechLogo('CSS', cssOriginal),
   router: makeTechLogo('JavaScript', javascriptOriginal),
 };

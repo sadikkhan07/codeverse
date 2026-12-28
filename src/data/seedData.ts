@@ -1223,57 +1223,17 @@ export const INITIAL_CATALOG_COURSES: CatalogCourse[] = [
 ];
 
 export const INITIAL_EXTERNAL_COURSES: ExternalCourse[] = [
-  {
-    id: 'ext-mit-6824',
-    title: 'MIT 6.824: Distributed Systems',
-    provider: 'MIT OpenCourseWare',
-    topics: ['distributed', 'raft', 'consensus', 'docker', 'kubernetes'],
-    duration: '20 lectures',
-    url: 'https://pdos.csail.mit.edu/6.824/',
-    status: 'In Progress',
-    notes: 'Completed MapReduce and Raft lab 2A/2B notes.',
-  },
-  {
-    id: 'ext-rust-book',
-    title: 'The Rust Programming Language',
-    provider: 'Rust Docs',
-    topics: ['memory-safety', 'concurrency', 'ownership', 'lifetimes', 'borrowing'],
-    duration: '20 chapters',
-    url: 'https://doc.rust-lang.org/book/',
-    status: 'Completed',
-    notes: 'Great reference for lifetimes, smart pointers, and fearless concurrency.',
-  },
-  {
-    id: 'ext-cmu-15445',
-    title: 'CMU 15-445: Database Systems',
-    provider: 'Carnegie Mellon',
-    topics: ['dsa', 'database', 'indexing', 'migrations', 'sql'],
-    duration: '25 lectures',
-    url: 'https://15445.courses.cs.cmu.edu/',
-    status: 'In Progress',
-    notes: 'Reviewing buffer pool manager and B+ tree latch crabbing.',
-  },
-  {
-    id: 'ext-fullstackopen',
-    title: 'Full Stack Open',
-    provider: 'University of Helsinki',
-    topics: ['fullstack', 'react', 'graphql', 'rest', 'ci-cd', 'docker', 'kubernetes'],
-    duration: '13 parts',
-    url: 'https://fullstackopen.com/en/',
-    status: 'Not Started',
-    notes: 'Optional deep dive into GraphQL and CI/CD sections.',
-  },
-  {
-    id: 'ext-interpreters',
-    title: 'Crafting Interpreters',
-    provider: 'Robert Nystrom',
-    topics: ['compilers', 'parsers', 'lexing', 'nfa', 'dfa'],
-    duration: '30 chapters',
-    url: 'https://craftinginterpreters.com/',
-    status: 'Not Started',
-    notes: 'Useful alongside the Regex NFA compiler speedrun.',
-  },
+  { id: 'ext-git-github', title: 'Git & GitHub', provider: 'Self-Paced', topics: ['ci-cd'], duration: 'Self-paced', url: 'https://github.com', status: 'Not Started', notes: '' },
+  { id: 'ext-os', title: 'Operating Systems', provider: 'Self-Paced', topics: ['concurrency'], duration: 'Self-paced', url: 'https://en.wikipedia.org/wiki/Operating_system', status: 'Not Started', notes: '' },
+  { id: 'ext-linux', title: 'Linux Distribution Systems', provider: 'Self-Paced', topics: ['docker'], duration: 'Self-paced', url: 'https://www.linux.org', status: 'Not Started', notes: '' },
+  { id: 'ext-devops', title: 'DevOps', provider: 'Self-Paced', topics: ['ci-cd'], duration: 'Self-paced', url: 'https://en.wikipedia.org/wiki/DevOps', status: 'Not Started', notes: '' },
+  { id: 'ext-docker', title: 'Docker', provider: 'Self-Paced', topics: ['docker'], duration: 'Self-paced', url: 'https://www.docker.com', status: 'Not Started', notes: '' },
+  { id: 'ext-kubernetes', title: 'Kubernetes', provider: 'Self-Paced', topics: ['kubernetes'], duration: 'Self-paced', url: 'https://kubernetes.io', status: 'Not Started', notes: '' },
+  { id: 'ext-dbms', title: 'DBMS', provider: 'Self-Paced', topics: ['database', 'sql'], duration: 'Self-paced', url: 'https://en.wikipedia.org/wiki/Database', status: 'Not Started', notes: '' },
+  { id: 'ext-dsa', title: 'DSA', provider: 'Self-Paced', topics: ['dsa'], duration: 'Self-paced', url: 'https://en.wikipedia.org/wiki/Data_structure', status: 'Not Started', notes: '' },
+  { id: 'ext-aiml', title: 'AI & ML', provider: 'Self-Paced', topics: ['concurrency'], duration: 'Self-paced', url: 'https://en.wikipedia.org/wiki/Machine_learning', status: 'Not Started', notes: '' },
 ];
+
 
 export const INITIAL_MENTOR_MESSAGES: MentorMessage[] = [
   {

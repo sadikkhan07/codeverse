@@ -1,5 +1,6 @@
 ﻿import React, { useEffect, useMemo, useState } from 'react';
 import { Icon } from '../components/Icon';
+import { CourseLessonView } from '../components/CourseLessonView';
 import { useCodeVerse } from '../context/CodeVerseContext';
 import { getLessonContent, getLessonStatus, getModuleForLesson, getTechnologyLabel, getTechnologyLogo } from '../data/courseContent';
 import type { CatalogCourse } from '../types/codeverse';
@@ -430,7 +431,7 @@ export const MainCoursesPage: React.FC = () => {
       </section>
 
       {activeCourse ? (
-        lessonView(activeCourse)
+        <CourseLessonView course={activeCourse} onClose={closeCourse} />
       ) : filtered.length === 0 ? (
         <div className="hud-card rounded-2xl border p-12 text-center">
           <p className="font-headline text-base font-semibold text-text-primary">No courses match your search</p>
