@@ -227,7 +227,34 @@ const CodeVerseContext = createContext<CodeVerseContextValue | null>(null);
 
 export const CodeVerseProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [state, setState] = useState<PersistedState>(() => loadState());
-  const [activeView, setActiveView] = useState<ViewId>('landing');
+  const [activeView, setActiveView] = useState<ViewId>(() => {
+    const path = window.location.pathname.replace(/^\/+/, '').replace(/\/$/, '');
+    const map: Record<string, ViewId> = {
+      '': 'landing',
+      landing: 'landing',
+      dashboard: 'dashboard',
+      'main-courses': 'main-courses',
+      'learning-paths': 'learning-paths',
+      'learning-hub': 'learning-hub',
+      'external-courses': 'external-courses',
+      'practice-center': 'practice-center',
+      projects: 'projects',
+      'mcq-arena': 'mcq-arena',
+      challenges: 'challenges',
+      leaderboard: 'leaderboard',
+      'ai-mentor': 'ai-mentor',
+      messages: 'messages',
+      parties: 'parties',
+      'voice-room': 'voice-room',
+      'code-coins': 'code-coins',
+      store: 'store',
+      achievements: 'achievements',
+      profile: 'profile',
+      progress: 'progress',
+      settings: 'settings',
+    };
+    return map[path] || 'landing';
+  });
   const [sidebarCompact, setSidebarCompact] = useState<boolean>(() => loadState().settings.compactSidebarDefault);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
@@ -235,12 +262,37 @@ export const CodeVerseProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const [openLearningPathId, setOpenLearningPathId] = useState<string | null>(null);
 
   useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-    } catch {
-      // Ignore storage quota errors
-    }
-  }, [state]);
+    const handler = () => {
+      const path = window.location.pathname.replace(/^\/+/, '').replace(/\/$/, '');
+      const map: Record<string, ViewId> = {
+        '': 'landing',
+        landing: 'landing',
+        dashboard: 'dashboard',
+        'main-courses': 'main-courses',
+        'learning-paths': 'learning-paths',
+        'learning-hub': 'learning-hub',
+        'external-courses': 'external-courses',
+        'practice-center': 'practice-center',
+        projects: 'projects',
+        'mcq-arena': 'mcq-arena',
+        challenges: 'challenges',
+        leaderboard: 'leaderboard',
+        'ai-mentor': 'ai-mentor',
+        messages: 'messages',
+        parties: 'parties',
+        'voice-room': 'voice-room',
+        'code-coins': 'code-coins',
+        store: 'store',
+        achievements: 'achievements',
+        profile: 'profile',
+        progress: 'progress',
+        settings: 'settings',
+      };
+      setActiveView(map[path] || 'landing');
+    };
+    window.addEventListener('popstate', handler);
+    return () => window.removeEventListener('popstate', handler);
+  }, []);
 
   const pushToast = useCallback(
     (title: string, description?: string, tone: ToastMessage['tone'] = 'gold') => {
@@ -260,6 +312,10 @@ export const CodeVerseProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const navigate = useCallback((view: ViewId) => {
     setActiveView(view);
     setMobileMenuOpen(false);
+    const path = view === 'landing' ? '/' : `/${view}`;
+    if (window.location.pathname !== path) {
+      window.history.pushState({}, '', path);
+    }
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, []);
 
