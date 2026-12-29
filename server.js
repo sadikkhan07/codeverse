@@ -1,7 +1,7 @@
 import express from "express";
 
 const app = express();
-const port = 3000;
+const port = 28443;
 
 app.get("/", (req, res) => {
     res.send("Hello World!");
@@ -27,6 +27,6 @@ app.delete("/users/:id", (req, res) => {
     res.send(`User ${req.params.id} deleted successfully`);
 });
 
-app.listen(port, () => {
+app.listen(port, "0.0.0.0", () => {
     console.log(`Server started on port ${port}`);
 });
