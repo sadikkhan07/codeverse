@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useCodeVerse } from '../context/CodeVerseContext';
 import { HUB_RESOURCES, NAV_GROUPS, STORE_ITEMS, VIEW_META } from '../data/seedData';
+import { LEARNING_PATH_DEFS } from '../data/learningPaths';
 import { ViewId } from '../types/codeverse';
 import { Icon } from './Icon';
 
@@ -33,6 +34,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
     learningPaths,
     externalCourses,
     openProblem,
+    openLearningPath,
   } = useCodeVerse();
 
   const [collapsedGroups, setCollapsedGroups] = useState<Set<string>>(() => new Set());
@@ -185,19 +187,37 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
         },
       }));
 
-    const pathHits: SearchResult[] = learningPaths
-      .filter((p) => p.title.toLowerCase().includes(q) || p.description.toLowerCase().includes(q))
-      .map((p) => ({
-        id: `path-${p.id}`,
+    const pathHits: SearchResult[] = [
+      ...LEARNING_PATH_DEFS.filter(
+        (p) =>
+          p.title.toLowerCase().includes(q) ||
+          p.description.toLowerCase().includes(q) ||
+          p.skills.some((s) => s.toLowerCase().includes(q))
+      ).map((p) => ({
+        id: `learning-path-${p.id}`,
         label: p.title,
-        meta: `Path · ${p.stages.length} stages`,
+        meta: `Learning Path · ${p.modules.length} modules`,
         icon: 'git-fork',
         action: () => {
-          navigate('learning-paths');
+          openLearningPath(p.id);
           setSearchQuery('');
           setSearchFocused(false);
         },
-      }));
+      })),
+      ...learningPaths
+        .filter((p) => p.title.toLowerCase().includes(q) || p.description.toLowerCase().includes(q))
+        .map((p) => ({
+          id: `path-${p.id}`,
+          label: p.title,
+          meta: `Path · ${p.stages.length} stages`,
+          icon: 'git-fork',
+          action: () => {
+            navigate('learning-paths');
+            setSearchQuery('');
+            setSearchFocused(false);
+          },
+        })),
+    ];
 
     const hubHits: SearchResult[] = HUB_RESOURCES.filter(
       (r) =>

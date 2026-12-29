@@ -218,7 +218,7 @@ export interface AchievementItem {
   progressCurrent: number;
   progressTarget: number;
   icon: string;
-  category: 'Streaks' | 'Systems' | 'Community' | 'Arena';
+  category: 'Streaks' | 'Systems' | 'Community' | 'Arena' | 'Learning';
 }
 
 export interface CourseItem {
@@ -280,6 +280,53 @@ export interface CatalogCourse {
   enrolled: boolean;
   xpReward: number;
   logo: string; // lucide-react icon name
+}
+
+export type LearningPathCategory =
+  | 'Web Development'
+  | 'Programming'
+  | 'Mobile Development'
+  | 'AI & Data Science'
+  | 'Cybersecurity'
+  | 'Game Development'
+  | 'DevOps & Cloud';
+
+export type LearningPathDifficulty = 'Beginner' | 'Intermediate' | 'Advanced';
+
+export interface LearningPathModuleDef {
+  id: string;
+  title: string;
+  description: string;
+  /** Existing catalog course ID whose lessons power this module. */
+  courseId: string;
+  /** Inclusive 1-based lesson numbers from the catalog course. */
+  lessonNumbers: number[];
+  durationHours: number;
+}
+
+export interface LearningPathDef {
+  id: string;
+  title: string;
+  category: LearningPathCategory;
+  difficulty: LearningPathDifficulty;
+  description: string;
+  /** Icon names (TechLogo / lucide names in Icon.tsx). */
+  technologies: string[];
+  skills: string[];
+  prerequisites: string[];
+  durationHours: number;
+  modules: LearningPathModuleDef[];
+}
+
+export interface LearningPathProgress {
+  enrolled: boolean;
+  saved: boolean;
+  /** Keys shaped as `${moduleId}:${courseId}:${lessonNumber}`. */
+  completedLessons: string[];
+  completedModules: string[];
+  lastLessonKey: string | null;
+  completedAt: string | null;
+  certificateId: string | null;
 }
 
 export interface LearningPathStage {

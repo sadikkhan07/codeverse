@@ -34,6 +34,7 @@ import {
   IdeProblem,
   LeaderboardEntry,
   LearningPath,
+  LearningPathProgress,
   LedgerEntry,
   MentorMessage,
   NotificationItem,
@@ -45,6 +46,14 @@ import {
   ViewId,
   VoiceParticipant,
 } from '../types/codeverse';
+import {
+  LEARNING_PATH_BY_ID,
+  PATH_REWARDS,
+  emptyPathProgress,
+  getPathProgress,
+  getPathStats,
+  isModuleLessonsComplete,
+} from '../data/learningPaths';
 
 const STORAGE_KEY = 'codeverse_os_state_v1';
 
@@ -58,6 +67,7 @@ interface PersistedState {
   courses: CourseItem[];
   catalogCourses: CatalogCourse[];
   learningPaths: LearningPath[];
+  learningPathProgress: Record<string, LearningPathProgress>;
   externalCourses: ExternalCourse[];
   mentorMessages: MentorMessage[];
   goals: GoalItem[];
@@ -88,6 +98,7 @@ function getDefaultState(): PersistedState {
     courses: INITIAL_COURSES,
     catalogCourses: INITIAL_CATALOG_COURSES,
     learningPaths: INITIAL_LEARNING_PATHS,
+    learningPathProgress: {},
     externalCourses: INITIAL_EXTERNAL_COURSES,
     mentorMessages: INITIAL_MENTOR_MESSAGES,
     goals: INITIAL_GOALS,
@@ -111,6 +122,23 @@ function loadState(): PersistedState {
     const parsed = JSON.parse(raw) as Partial<PersistedState>;
     const defaults = getDefaultState();
     const savedCourses = new Map((Array.isArray(parsed.catalogCourses) ? parsed.catalogCourses : []).map((c) => [c.id, c]));
+    const savedAchievements = new Map(
+      (Array.isArray(parsed.achievements) ? parsed.achievements : []).map((a) => [a.id, a])
+    );
+    const mergedProgress: Record<string, LearningPathProgress> = {};
+    const rawProgress = parsed.learningPathProgress;
+    if (rawProgress && typeof rawProgress === 'object') {
+      for (const [pathId, raw] of Object.entries(rawProgress)) {
+        if (!raw || typeof raw !== 'object') continue;
+        const p = raw as Partial<LearningPathProgress>;
+        mergedProgress[pathId] = {
+          ...emptyPathProgress(),
+          ...p,
+          completedLessons: Array.isArray(p.completedLessons) ? p.completedLessons : [],
+          completedModules: Array.isArray(p.completedModules) ? p.completedModules : [],
+        };
+      }
+    }
     return {
       ...defaults,
       ...parsed,
@@ -119,6 +147,9 @@ function loadState(): PersistedState {
         const saved = savedCourses.get(c.id);
         return saved ? { ...c, enrolled: saved.enrolled ?? c.enrolled, lessonsCompleted: saved.lessonsCompleted ?? c.lessonsCompleted } : c;
       }),
+      // Add new default achievements while keeping saved unlocks and progress.
+      achievements: defaults.achievements.map((a) => savedAchievements.get(a.id) ?? a),
+      learningPathProgress: mergedProgress,
       user: { ...defaults.user, ...parsed.user },
       settings: { ...defaults.settings, ...parsed.settings },
       codeDrafts: { ...defaults.codeDrafts, ...parsed.codeDrafts },
@@ -148,6 +179,14 @@ interface CodeVerseContextValue extends PersistedState {
   // Main Courses, Learning Paths, External Courses, AI Mentor
   enrollOrAdvanceCatalogCourse: (courseId: string) => void;
   togglePathStage: (pathId: string, stageId: string) => void;
+  // Learning Paths (catalog-driven)
+  openLearningPathId: string | null;
+  openLearningPath: (pathId: string) => void;
+  clearOpenLearningPath: () => void;
+  enrollLearningPath: (pathId: string) => void;
+  toggleLearningPathSaved: (pathId: string) => void;
+  completeLearningPathLesson: (pathId: string, moduleId: string, lessonKey: string) => void;
+  completeLearningPathModule: (pathId: string, moduleId: string) => void;
   cycleExternalCourseStatus: (courseId: string) => void;
   advanceExternalCourseLesson: (courseId: string) => void;
   addExternalCourse: (title: string, provider: string, topic: string, duration: string, url: string, notes: string) => void;
@@ -193,6 +232,7 @@ export const CodeVerseProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
   const [mentorPrefill, setMentorPrefill] = useState('');
+  const [openLearningPathId, setOpenLearningPathId] = useState<string | null>(null);
 
   useEffect(() => {
     try {
@@ -829,6 +869,222 @@ export const CodeVerseProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     }));
   }, []);
 
+  const patchPathProgress = (
+    prev: PersistedState,
+    pathId: string,
+    updater: (current: LearningPathProgress) => LearningPathProgress
+  ): PersistedState => {
+    const current = getPathProgress(prev.learningPathProgress, pathId);
+    return {
+      ...prev,
+      learningPathProgress: {
+        ...prev.learningPathProgress,
+        [pathId]: updater(current),
+      },
+    };
+  };
+
+  const applyRewards = (
+    prev: PersistedState,
+    xp: number,
+    coins: number,
+    ledgerTitle: string,
+    achievementIds: string[] = []
+  ): { next: PersistedState; unlockedTitles: string[] } => {
+    let achievements = prev.achievements;
+    const unlockedTitles: string[] = [];
+    for (const achievementId of achievementIds) {
+      const res = unlockAchievementInState(achievements, achievementId, 1);
+      achievements = res.list;
+      if (res.unlockedTitle) unlockedTitles.push(res.unlockedTitle);
+    }
+    const nextSeasonXp = prev.user.seasonXp + xp;
+    const nextCoins = prev.user.coins + coins;
+    const next: PersistedState = {
+      ...prev,
+      achievements,
+      user: {
+        ...prev.user,
+        seasonXp: nextSeasonXp,
+        lifetimeXp: prev.user.lifetimeXp + xp,
+        coins: nextCoins,
+        lifetimeCoins: prev.user.lifetimeCoins + coins,
+        levelProgress: Math.min(99, prev.user.levelProgress + (xp >= 150 ? 4 : 2)),
+      },
+      ledger:
+        coins > 0
+          ? [
+              {
+                id: `led-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+                title: ledgerTitle,
+                timestamp: 'Just now',
+                amount: coins,
+              },
+              ...prev.ledger,
+            ]
+          : prev.ledger,
+      leaderboard: prev.leaderboard
+        .map((e) => (e.isYou ? { ...e, xp: nextSeasonXp } : e))
+        .sort((a, b) => b.xp - a.xp),
+    };
+    return { next, unlockedTitles };
+  };
+
+  const openLearningPath = useCallback((pathId: string) => {
+    setOpenLearningPathId(pathId);
+    setActiveView('learning-paths');
+    setMobileMenuOpen(false);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, []);
+
+  const clearOpenLearningPath = useCallback(() => {
+    setOpenLearningPathId(null);
+  }, []);
+
+  const enrollLearningPath = useCallback(
+    (pathId: string) => {
+      const path = LEARNING_PATH_BY_ID[pathId];
+      if (!path) return;
+      setState((prev) => {
+        const current = getPathProgress(prev.learningPathProgress, pathId);
+        if (current.enrolled) return prev;
+        return patchPathProgress(prev, pathId, (p) => ({ ...p, enrolled: true }));
+      });
+      pushToast(`Enrolled in ${path.title}`, 'Your progress will save automatically.', 'success');
+    },
+    [pushToast]
+  );
+
+  const toggleLearningPathSaved = useCallback(
+    (pathId: string) => {
+      const path = LEARNING_PATH_BY_ID[pathId];
+      if (!path) return;
+      const current = getPathProgress(state.learningPathProgress, pathId);
+      setState((prev) =>
+        patchPathProgress(prev, pathId, (p) => ({ ...p, saved: !p.saved }))
+      );
+      pushToast(
+        current.saved ? 'Removed from Saved' : 'Saved to My Learning Paths',
+        current.saved ? undefined : `${path.title} added to your saved paths.`,
+        'gold'
+      );
+    },
+    [pushToast, state.learningPathProgress]
+  );
+
+  const completeLearningPathLesson = useCallback(
+    (pathId: string, moduleId: string, lessonKey: string) => {
+      const path = LEARNING_PATH_BY_ID[pathId];
+      const moduleDef = path?.modules.find((m) => m.id === moduleId);
+      if (!path || !moduleDef) return;
+      const current = getPathProgress(state.learningPathProgress, pathId);
+      if (current.completedLessons.includes(lessonKey)) return;
+
+      const lessonsDone = isModuleLessonsComplete(moduleDef, {
+        ...current,
+        completedLessons: [...current.completedLessons, lessonKey],
+      });
+      let unlockedTitles: string[] = [];
+
+      setState((prev) => {
+        const p = getPathProgress(prev.learningPathProgress, pathId);
+        if (p.completedLessons.includes(lessonKey)) return prev;
+        const updated = patchPathProgress(prev, pathId, (cur) => ({
+          ...cur,
+          enrolled: true,
+          completedLessons: [...cur.completedLessons, lessonKey],
+          lastLessonKey: lessonKey,
+        }));
+        const res = applyRewards(
+          updated,
+          PATH_REWARDS.lessonXp,
+          PATH_REWARDS.lessonCoins,
+          `Learning Path Lesson: ${moduleDef.title}`,
+          ['path-pioneer']
+        );
+        unlockedTitles = res.unlockedTitles;
+        return res.next;
+      });
+
+      pushToast(
+        'Lesson complete!',
+        `+${PATH_REWARDS.lessonXp} XP · +${PATH_REWARDS.lessonCoins} Code Coins earned.`,
+        'success'
+      );
+      if (lessonsDone) {
+        pushToast('Module lessons complete', 'Pass the module assessment to unlock the next module.', 'gold');
+      }
+      // Existing eager state means unlockedTitles may already be filled.
+      if (unlockedTitles.length > 0) {
+        unlockedTitles.forEach((title) => pushToast(`Achievement unlocked: ${title}`, 'View it in Achievements.', 'gold'));
+      }
+    },
+    [pushToast, state.learningPathProgress]
+  );
+
+  const completeLearningPathModule = useCallback(
+    (pathId: string, moduleId: string) => {
+      const path = LEARNING_PATH_BY_ID[pathId];
+      const moduleDef = path?.modules.find((m) => m.id === moduleId);
+      if (!path || !moduleDef) return;
+      const current = getPathProgress(state.learningPathProgress, pathId);
+      if (current.completedModules.includes(moduleId)) return;
+
+      const nextProgress: LearningPathProgress = {
+        ...current,
+        enrolled: true,
+        completedModules: [...current.completedModules, moduleId],
+      };
+      const stats = getPathStats(path, nextProgress);
+      const pathComplete = stats.isComplete;
+      let unlockedTitles: string[] = [];
+
+      setState((prev) => {
+        const p = getPathProgress(prev.learningPathProgress, pathId);
+        if (p.completedModules.includes(moduleId)) return prev;
+        const now = new Date();
+        let updated = patchPathProgress(prev, pathId, (cur) => ({
+          ...cur,
+          enrolled: true,
+          completedModules: cur.completedModules.includes(moduleId)
+            ? cur.completedModules
+            : [...cur.completedModules, moduleId],
+          ...(pathComplete
+            ? {
+                completedAt: now.toISOString().slice(0, 10),
+                certificateId: `CV-${path.id.replace('path-', '').toUpperCase().slice(0, 10)}-${now.getFullYear()}`,
+              }
+            : {}),
+        }));
+        const xp = PATH_REWARDS.moduleXp + (pathComplete ? PATH_REWARDS.pathXp : 0);
+        const coins = PATH_REWARDS.moduleCoins + (pathComplete ? PATH_REWARDS.pathCoins : 0);
+        const res = applyRewards(
+          updated,
+          xp,
+          coins,
+          pathComplete
+            ? `Learning Path Completed: ${path.title}`
+            : `Module Completed: ${moduleDef.title}`,
+          pathComplete ? ['roadmap-runner', 'path-graduate'] : ['roadmap-runner']
+        );
+        unlockedTitles = res.unlockedTitles;
+        return res.next;
+      });
+
+      pushToast(
+        pathComplete ? `Path complete: ${path.title}` : `Module complete: ${moduleDef.title}`,
+        pathComplete
+          ? `+${PATH_REWARDS.moduleXp + PATH_REWARDS.pathXp} XP · +${PATH_REWARDS.moduleCoins + PATH_REWARDS.pathCoins} Coins · Certificate issued.`
+          : `+${PATH_REWARDS.moduleXp} XP · +${PATH_REWARDS.moduleCoins} Code Coins earned.`,
+        'success'
+      );
+      if (unlockedTitles.length > 0) {
+        unlockedTitles.forEach((title) => pushToast(`Achievement unlocked: ${title}`, 'View it in Achievements.', 'gold'));
+      }
+    },
+    [pushToast, state.learningPathProgress]
+  );
+
   const cycleExternalCourseStatus = useCallback((courseId: string) => {
     const order: ExternalCourse['status'][] = ['Not Started', 'In Progress', 'Completed'];
     setState((prev) => ({
@@ -908,6 +1164,13 @@ export const CodeVerseProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     toggleGoal,
     enrollOrAdvanceCatalogCourse,
     togglePathStage,
+    openLearningPathId,
+    openLearningPath,
+    clearOpenLearningPath,
+    enrollLearningPath,
+    toggleLearningPathSaved,
+    completeLearningPathLesson,
+    completeLearningPathModule,
     cycleExternalCourseStatus,
     advanceExternalCourseLesson,
     addExternalCourse,

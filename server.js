@@ -1,30 +1,31 @@
-import express from 'express';
-import path from 'path';
-import { fileURLToPath } from 'url';
-import fs from 'fs';
-
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-
+const express = require("express");
 const app = express();
-const PORT = process.env.PORT || 3000;
-const HOST = '0.0.0.0';
+const port = 3000;
 
-const distPath = path.join(__dirname, 'dist');
-
-// Serve static files from dist
-app.use(express.static(distPath));
-
-// SPA fallback: serve index.html for all non-file routes
-app.use((req, res) => {
-  const indexPath = path.join(distPath, 'index.html');
-  if (fs.existsSync(indexPath)) {
-    res.sendFile(indexPath);
-  } else {
-    res.status(404).send('Not found');
-  }
+app.get("/", (req, res) => {
+    res.send("Hello World!");
 });
 
-app.listen(PORT, HOST, () => {
-  console.log(`Server running on http://${HOST}:${PORT}`);
+app.get("/users", (req, res) => {
+    res.send(["user1", "user2", "user3"]);
+});
+
+app.get("/users/:id", (req, res) => {
+    res.send(`User ${req.params.id}`);
+});
+
+app.post("/users", (req, res) => {
+    res.send("User created successfully");
+});
+
+app.put("/users/:id", (req, res) => {
+    res.send(`User ${req.params.id} updated successfully`);
+});
+
+app.delete("/users/:id", (req, res) => {
+    res.send(`User ${req.params.id} deleted successfully`);
+});
+
+app.listen(port, () => {
+    console.log(`Server started on port ${port}`);
 });
