@@ -25,7 +25,7 @@ const LANGUAGES: Lang[] = [
   { key: 'html', name: 'HTML', desc: 'Structure of web pages.', logo: 'html', count: 25 },
   { key: 'css', name: 'CSS', desc: 'Styling and layout for the web.', logo: 'css', count: 30 },
   { key: 'react', name: 'React', desc: 'Component-based UI library.', logo: 'react', count: 45 },
-  { key: 'tailwind', name: 'Tailwind CSS', desc: 'Utility-first CSS framework.', logo: 'css', count: 30 },
+  { key: 'tailwind', name: 'Tailwind CSS', desc: 'Utility-first CSS framework.', logo: 'tailwind', count: 30 },
   { key: 'rust', name: 'Rust', desc: 'Memory safety without GC.', logo: 'rust', count: 40 },
   { key: 'go', name: 'Go', desc: 'Simple, concurrent, compiled.', logo: 'go', count: 35 },
   { key: 'swift', name: 'Swift', desc: 'Apple platforms development.', logo: 'swift', count: 30 },
@@ -34,6 +34,57 @@ const LANGUAGES: Lang[] = [
   { key: 'mysql', name: 'my SQL', desc: 'Relational database queries.', logo: 'sql', count: 25 },
   { key: 'postgresql', name: 'Postgre SQL', desc: 'Advanced open-source database.', logo: 'sql', count: 25 },
 ];
+
+const TAILWIND_PRACTICE_STARTER = `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="min-h-screen bg-slate-950 text-white flex items-center justify-center p-6">
+  <div class="rounded-2xl bg-slate-900 border border-slate-700 p-6 shadow-xl max-w-sm">
+    <h1 class="text-2xl font-bold text-sky-400">Hello, Tailwind CSS!</h1>
+    <p class="mt-2 text-sm text-slate-300">Edit utility classes and click Run to build your UI.</p>
+    <button class="mt-4 rounded-lg bg-sky-500 px-4 py-2 text-sm font-semibold text-slate-950 hover:bg-sky-400">Get started</button>
+  </div>
+</body>
+</html>`;
+
+function monacoLangForPractice(key?: string): string {
+  switch (key) {
+    case 'tailwind':
+    case 'html':
+      return 'html';
+    case 'css':
+      return 'css';
+    case 'python':
+      return 'python';
+    case 'cpp':
+      return 'cpp';
+    case 'c':
+      return 'c';
+    case 'java':
+      return 'java';
+    case 'typescript':
+      return 'typescript';
+    case 'rust':
+      return 'rust';
+    case 'go':
+      return 'go';
+    case 'ruby':
+      return 'ruby';
+    case 'swift':
+      return 'swift';
+    case 'kotlin':
+      return 'kotlin';
+    case 'sql':
+    case 'mysql':
+    case 'postgresql':
+      return 'sql';
+    default:
+      return 'javascript';
+  }
+}
 
 export const PracticeCenterPage: React.FC = () => {
   // 1. mode — always present
@@ -93,7 +144,7 @@ export const PracticeCenterPage: React.FC = () => {
             return (
               <button
                 key={l.key}
-                onClick={() => { setSelectedLang(l); setMode('experience'); }}
+                onClick={() => { setSelectedLang(l); setCode(l.key === 'tailwind' ? TAILWIND_PRACTICE_STARTER : ''); setOutput(''); setMode('experience'); }}
                 className="hud-card rounded-2xl border p-5 flex flex-col gap-3 text-left hover:border-primary/40 transition-colors cursor-pointer"
               >
                 <div className="w-10 h-10">{Logo && <Logo className="w-10 h-10" />}</div>
@@ -288,7 +339,8 @@ export const PracticeCenterPage: React.FC = () => {
               {/* Monaco editor fills available width and height */}
               <Editor
                 height="100%"
-                defaultLanguage="javascript"
+                defaultLanguage={monacoLangForPractice(selectedLang?.key)}
+                language={monacoLangForPractice(selectedLang?.key)}
                 theme="vs-dark"
                 value={code}
                 onChange={(v) => setCode(v ?? '')}

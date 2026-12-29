@@ -21,13 +21,22 @@ export const MainCoursesPage: React.FC = () => {
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return catalogCourses.filter((course) => {
-      if (!q) return true;
-      return [course.title, course.description, course.language, course.level, ...(course.topics || [])]
-        .join(' ')
-        .toLowerCase()
-        .includes(q);
-    });
+    const seenTech = new Set<string>();
+    const result: CatalogCourse[] = [];
+    for (const course of catalogCourses) {
+      const tech = getTechnologyLabel(course);
+      if (q) {
+        const haystack = [course.title, course.description, course.language, tech, course.level, ...(course.topics || [])]
+          .join(' ')
+          .toLowerCase();
+        if (!haystack.includes(q)) continue;
+      }
+      // One card per technology — prevents duplicate "Python" (or other language) cards.
+      if (seenTech.has(tech)) continue;
+      seenTech.add(tech);
+      result.push(course);
+    }
+    return result;
   }, [catalogCourses, query]);
 
   const activeCourse = useMemo(() => catalogCourses.find((c) => c.id === activeCourseId) ?? null, [catalogCourses, activeCourseId]);

@@ -16,6 +16,7 @@ import rubyOriginal from 'devicon/icons/ruby/ruby-original.svg?raw';
 import cssOriginal from 'devicon/icons/css3/css3-original.svg?raw';
 import htmlOriginal from 'devicon/icons/html5/html5-original.svg?raw';
 import reactOriginal from 'devicon/icons/react/react-original.svg?raw';
+import tailwindOriginal from 'devicon/icons/tailwindcss/tailwindcss-original.svg?raw';
 
 /** Generic SQL mark (the SQL standard has no single vendor-owned logo). */
 const SQL_ORIGINAL = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
@@ -89,4 +90,6 @@ export const TechLogos: Record<string, React.FC<TechLogoProps>> = {
   linux: makeTechLogo('Linux', linuxOriginal),
   palette: makeTechLogo('CSS', cssOriginal),
   router: makeTechLogo('JavaScript', javascriptOriginal),
+  tailwind: makeTechLogo('Tailwind CSS', tailwindOriginal),
+  tailwindcss: makeTechLogo('Tailwind CSS', tailwindOriginal),
 };

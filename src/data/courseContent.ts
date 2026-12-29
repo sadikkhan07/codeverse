@@ -37,7 +37,7 @@ function titleCase(s: string) {
   });
 }
 const tl = (t: string) => titleCase(t.replace(/^js-/, ''));
-const codeLang = (lang: string) => ({C:'c','C++':'cpp',Java:'java',JavaScript:'javascript',TypeScript:'typescript',Go:'go',Rust:'rust',Kotlin:'kotlin',Swift:'swift',HTML:'html',CSS:'css',SQL:'sql',Python:'python',Ruby:'ruby'} as Record<string,string>)[lang] || lang.toLowerCase();
+const codeLang = (lang: string) => ({C:'c','C++':'cpp',Java:'java',JavaScript:'javascript',TypeScript:'typescript',Go:'go',Rust:'rust',Kotlin:'kotlin',Swift:'swift',HTML:'html',CSS:'css','Tailwind CSS':'html',SQL:'sql',Python:'python',Ruby:'ruby'} as Record<string,string>)[lang] || lang.toLowerCase();
 
 const syntaxByLang: Record<string, {syntax:string; notes:string[]}> = {
   C:{syntax:`#include <stdio.h>\n\nint add(int a, int b) {\n    return a + b;\n}\n\nint main(void) {\n    printf("sum=%d\\n", add(2, 3));\n    return 0;\n}`,notes:['#include imports standard library declarations (stdio.h gives printf).','main(void) is the entry point; return 0 means success.','C is statically typed and uses semicolons to end statements.']},
@@ -332,6 +332,7 @@ const TECHNOLOGY_LOGOS: Record<string, string> = {
 export function getTechnologyLabel(course: CatalogCourse): string {
   if (course.id === 'cat-ruby' || course.title === 'Ruby') return 'Ruby';
   if (course.id === 'cat-react' || course.title === 'React') return 'React';
+  if (course.id === 'cat-tailwind' || course.title === 'Tailwind CSS') return 'Tailwind CSS';
   return course.language;
 }
 
@@ -339,5 +340,6 @@ export function getTechnologyLabel(course: CatalogCourse): string {
 export function getTechnologyLogo(course: CatalogCourse): string {
   if (course.id === 'cat-ruby' || course.title === 'Ruby') return 'ruby';
   if (course.id === 'cat-react' || course.title === 'React') return 'react';
+  if (course.id === 'cat-tailwind' || course.title === 'Tailwind CSS') return 'tailwind';
   return TECHNOLOGY_LOGOS[course.language] || course.logo || 'terminal';
 }

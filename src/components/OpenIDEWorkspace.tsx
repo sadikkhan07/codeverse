@@ -124,13 +124,17 @@ function getExt(path: string): string {
 function monacoLangFor(path: string, fallbackKey?: string): string {
   const ext = getExt(path);
   if (EXT_TO_MONACO[ext]) return EXT_TO_MONACO[ext];
-  return fallbackKey === 'react' || fallbackKey === 'tailwind' ? 'javascript' : fallbackKey || 'plaintext';
+  if (fallbackKey === 'tailwind') return 'html';
+  return fallbackKey === 'react' ? 'javascript' : fallbackKey || 'plaintext';
 }
 
 function execLangFor(path: string, fallbackKey?: string): string {
   const ext = getExt(path);
   if (EXT_TO_EXEC[ext]) return EXT_TO_EXEC[ext];
-  if (fallbackKey === 'react' || fallbackKey === 'tailwind') return 'javascript';
+  if (ext === 'html' || ext === 'htm') return 'html';
+  if (ext === 'css') return 'css';
+  if (fallbackKey === 'tailwind') return 'html';
+  if (fallbackKey === 'react') return 'javascript';
   return fallbackKey || 'javascript';
 }
 
@@ -169,7 +173,48 @@ function isWebLang(key?: string): boolean {
 }
 
 function starterProject(langKey?: string): Record<string, string> {
-  if (langKey === 'html' || langKey === 'css' || langKey === 'tailwind') {
+  if (langKey === 'tailwind') {
+    return {
+      'index.html': `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tailwind CSS — CodeVerse</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="min-h-screen bg-slate-950 text-slate-100 flex items-center justify-center p-6">
+  <main class="w-full max-w-md rounded-2xl border border-white/10 bg-slate-900 p-6 shadow-2xl">
+    <span class="inline-flex items-center rounded-full bg-sky-500/10 px-3 py-1 text-xs font-semibold text-sky-400">Tailwind CSS</span>
+    <h1 class="mt-4 text-2xl font-bold tracking-tight text-white">Hello, Tailwind!</h1>
+    <p class="mt-2 text-sm leading-relaxed text-slate-400">Style directly in markup with utility classes. Edit index.html and open Preview to see changes.</p>
+    <div class="mt-5 grid grid-cols-3 gap-3 text-center">
+      <div class="rounded-xl bg-slate-800 p-3"><p class="text-lg font-bold text-sky-400">Flex</p><p class="text-[11px] text-slate-400">Layout</p></div>
+      <div class="rounded-xl bg-slate-800 p-3"><p class="text-lg font-bold text-teal-300">100%</p><p class="text-[11px] text-slate-400">Responsive</p></div>
+      <div class="rounded-xl bg-slate-800 p-3"><p class="text-lg font-bold text-amber-300">Dark</p><p class="text-[11px] text-slate-400">First-class</p></div>
+    </div>
+    <button id="btn" type="button" class="mt-6 w-full rounded-xl bg-sky-400 px-4 py-2.5 text-sm font-semibold text-slate-950 transition hover:bg-sky-300">Click me</button>
+    <p id="count" class="mt-3 text-center font-mono text-xs text-slate-400">Clicks: 0</p>
+  </main>
+</body>
+</html>`,
+      'styles.css': `/* Custom CSS complements Tailwind utility classes. */
+body {
+  font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+}`,
+      'script.js': `let clicks = 0;
+const btn = document.getElementById('btn');
+if (btn) {
+  btn.addEventListener('click', () => {
+    clicks += 1;
+    const counter = document.getElementById('count');
+    if (counter) counter.textContent = 'Clicks: ' + clicks;
+  });
+}`,
+    };
+  }
+
+  if (langKey === 'html' || langKey === 'css') {
     return {
       'index.html': `<!DOCTYPE html>
 <html lang="en">
