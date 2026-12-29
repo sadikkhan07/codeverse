@@ -15,7 +15,6 @@ import { DashboardPage } from './pages/DashboardPage';
 import { LandingPage } from './pages/LandingPage';
 import { ExternalCoursesPage } from './pages/ExternalCoursesPage';
 import { LeaderboardPage } from './pages/LeaderboardPage';
-import { LearningHubPage } from './pages/LearningHubPage';
 import { LearningPathsPage } from './pages/LearningPathsPage';
 import { MainCoursesPage } from './pages/MainCoursesPage';
 import { McqArenaPage } from './pages/McqArenaPage';
@@ -41,8 +40,6 @@ const ViewRouter: React.FC = () => {
       return <MainCoursesPage />;
     case 'learning-paths':
       return <LearningPathsPage />;
-    case 'learning-hub':
-      return <LearningHubPage />;
     case 'external-courses':
       return <ExternalCoursesPage />;
     case 'practice-center':

@@ -3,7 +3,6 @@ export type ViewId =
   | 'dashboard'
   | 'main-courses'
   | 'learning-paths'
-  | 'learning-hub'
   | 'external-courses'
   | 'practice-center'
   | 'projects'

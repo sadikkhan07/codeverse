@@ -41,7 +41,6 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { id: 'main-courses', label: 'Main Courses', icon: 'book-open' },
       { id: 'learning-paths', label: 'Learning Paths', icon: 'git-fork' },
-      { id: 'learning-hub', label: 'Learning Hub', icon: 'layers' },
       { id: 'external-courses', label: 'External Courses', icon: 'external-link' },
       { id: 'practice-center', label: 'Practice Center', icon: 'code-2' },
       { id: 'projects', label: 'Projects', icon: 'folder-git-2' },
@@ -99,7 +98,6 @@ export const VIEW_META: Record<ViewId, { section: string; title: string }> = {
   dashboard: { section: 'OVERVIEW', title: 'Dashboard' },
   'main-courses': { section: '01 — LEARNING', title: 'Main Courses' },
   'learning-paths': { section: '01 — LEARNING', title: 'Learning Paths' },
-  'learning-hub': { section: '01 — LEARNING', title: 'Learning Hub' },
   'external-courses': { section: '01 — LEARNING', title: 'External Courses' },
   'practice-center': { section: '01 — LEARNING', title: 'Practice Center' },
   projects: { section: '01 — LEARNING', title: 'Projects' },
@@ -1400,7 +1398,7 @@ export const INITIAL_LEARNING_PATHS: LearningPath[] = [
     stages: [
       { id: 'fs-1', order: 1, title: 'TypeScript & Modern Web Foundations', summary: 'Strict type modeling, async control flow, and DOM performance.', duration: '10h', completed: true, targetView: 'main-courses' },
       { id: 'fs-2', order: 2, title: 'Advanced React Patterns', summary: 'Hooks composition, concurrent updates, and accessible design systems.', duration: '12h', completed: true, targetView: 'main-courses' },
-      { id: 'fs-3', order: 3, title: 'API Design & Postgres Indexing', summary: 'Schema migrations, query plans, and zero-downtime rollouts.', duration: '14h', completed: true, targetView: 'learning-hub' },
+      { id: 'fs-3', order: 3, title: 'API Design & Postgres Indexing', summary: 'Schema migrations, query plans, and zero-downtime rollouts.', duration: '14h', completed: true, targetView: 'main-courses' },
       { id: 'fs-4', order: 4, title: 'Distributed Auth & API Gateway', summary: 'Token rotation, rate limiting, and caching strategies.', duration: '12h', completed: false, targetView: 'practice-center', targetProblemId: 'lru-ttl-cache' },
       { id: 'fs-5', order: 5, title: 'Containers & CI/CD Pipelines', summary: 'Docker builds, automated suites, and observability.', duration: '10h', completed: false, targetView: 'projects' },
       { id: 'fs-6', order: 6, title: 'Production Capstone Review', summary: 'Ship a full-stack service and pass staff architecture critique.', duration: '10h', completed: false, targetView: 'projects' },
@@ -1413,7 +1411,7 @@ export const INITIAL_LEARNING_PATHS: LearningPath[] = [
     description: 'Low-level runtime performance, memory models, lock-free queues, and WebAssembly.',
     totalHours: 54,
     stages: [
-      { id: 'sys-1', order: 1, title: 'Ownership, Borrowing & Lifetimes', summary: 'Zero-cost memory safety without garbage collection pauses.', duration: '9h', completed: true, targetView: 'learning-hub' },
+      { id: 'sys-1', order: 1, title: 'Ownership, Borrowing & Lifetimes', summary: 'Zero-cost memory safety without garbage collection pauses.', duration: '9h', completed: true, targetView: 'main-courses' },
       { id: 'sys-2', order: 2, title: 'Cache Lines & False Sharing', summary: 'Struct alignment, prefetching, and benchmark profiling.', duration: '10h', completed: true, targetView: 'practice-center', targetProblemId: 'ring-buffer' },
       { id: 'sys-3', order: 3, title: 'Acquire/Release Atomic Ordering', summary: 'Build verified SPSC ring buffers without mutexes.', duration: '12h', completed: false, targetView: 'practice-center', targetProblemId: 'ring-buffer' },
       { id: 'sys-4', order: 4, title: 'Finite Automata & Parsers', summary: 'Thompson NFA construction and zero-copy tokenizers.', duration: '11h', completed: false, targetView: 'practice-center', targetProblemId: 'regex-nfa' },
