@@ -720,7 +720,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
         </header>
 
         {/* Main Viewport */}
-        <main className="flex-1 w-full max-w-7xl mx-auto p-4 lg:p-7 pb-12">{children}</main>
+        <main className="flex-1 w-full p-4 lg:p-7 pb-12">{children}</main>
       </div>
     </div>
   );

@@ -185,6 +185,41 @@
   font-variant-ligatures: none;
 }
 
+/* Learn & Practice workspace — full-width two-column IDE.
+   Fills the entire available content width between the sidebar and the
+   right edge. The grid is a single column below lg (stacked/stacked tabs
+   preserved from the original design) and a strict 35% / 65% split at lg
+   and up. Every parent in the chain is width:100% with no max-width so
+   the grid can expand to the full available width. */
+.learn-practice-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  width: 100%;
+  max-width: none;
+  min-width: 0;
+  gap: 14px;
+  min-height: calc(100vh - 240px);
+}
+
+@media (min-width: 1024px) {
+  .learn-practice-workspace {
+    grid-template-columns: minmax(320px, 35fr) minmax(0, 65fr);
+  }
+}
+
+/* Grid children must be allowed to shrink below their intrinsic content
+   width so neither the question panel nor the IDE can overflow or squeeze. */
+.learn-practice-workspace > * {
+  min-width: 0;
+  width: 100%;
+}
+
+@media (max-width: 1023px) {
+  .learn-practice-workspace > * {
+    width: 100%;
+  }
+}
+
 @keyframes toastIn {
   from {
     opacity: 0;
