@@ -117,7 +117,8 @@ export const VIEW_META: Record<ViewId, { section: string; title: string }> = {
 };
 
 export const INITIAL_USER: UserProfile = {
-    name: "Kaelen Novak",
+    fname: "Kaelen",
+    lname: " Novak",
     handle: "@kael_dev",
     initials: "KN",
     title: "Architect",

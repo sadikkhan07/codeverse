@@ -27,25 +27,32 @@ export const MainCoursesPage: React.FC = () => {
     const [quizSubmitted, setQuizSubmitted] = useState<Record<string, boolean>>({});
     const [practiceDone, setPracticeDone] = useState<Record<string, boolean>>({});
 
-  const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    const seenTech = new Set<string>();
-    const result: CatalogCourse[] = [];
-    for (const course of catalogCourses) {
-      const tech = getTechnologyLabel(course);
-      if (q) {
-        const haystack = [course.title, course.description, course.language, tech, course.level, ...(course.topics || [])]
-          .join(' ')
-          .toLowerCase();
-        if (!haystack.includes(q)) continue;
-      }
-      // One card per technology — prevents duplicate "Python" (or other language) cards.
-      if (seenTech.has(tech)) continue;
-      seenTech.add(tech);
-      result.push(course);
-    }
-    return result;
-  }, [catalogCourses, query]);
+    const filtered = useMemo(() => {
+        const q = query.trim().toLowerCase();
+        const seenTech = new Set<string>();
+        const result: CatalogCourse[] = [];
+        for (const course of catalogCourses) {
+            const tech = getTechnologyLabel(course);
+            if (q) {
+                const haystack = [
+                    course.title,
+                    course.description,
+                    course.language,
+                    tech,
+                    course.level,
+                    ...(course.topics || []),
+                ]
+                    .join(" ")
+                    .toLowerCase();
+                if (!haystack.includes(q)) continue;
+            }
+            // One card per technology — prevents duplicate "Python" (or other language) cards.
+            if (seenTech.has(tech)) continue;
+            seenTech.add(tech);
+            result.push(course);
+        }
+        return result;
+    }, [catalogCourses, query]);
 
     const activeCourse = useMemo(
         () => catalogCourses.find((c) => c.id === activeCourseId) ?? null,
@@ -816,11 +823,9 @@ export const MainCoursesPage: React.FC = () => {
         <div className="flex flex-col gap-7">
             <section className="flex flex-col md:flex-row md:items-end justify-between gap-4">
                 <div>
-                    <span className="font-mono text-xs font-semibold uppercase tracking-wider text-primary">
-                        01 - Learning / Curriculum Catalog
-                    </span>
                     <h1 className="font-display text-3xl font-bold tracking-tight text-text-primary mt-1">
-                        Main Courses
+                        <span className="font-display text-3xl font-bold  tracking-wider text-primary">Main</span>
+                        Courses
                     </h1>
                     <p className="font-body text-sm text-text-secondary mt-1">Pick a technology to start learning.</p>
                 </div>

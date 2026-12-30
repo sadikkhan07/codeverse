@@ -37,7 +37,8 @@ export interface NavGroup {
 }
 
 export interface UserProfile {
-    name: string;
+    fname: string;
+    lname: string;
     handle: string;
     initials: string;
     title: string;
@@ -60,7 +61,7 @@ export interface UserProfile {
     arenaRating: number;
     accuracyPct: number;
     topicsMastered: number;
-    role?: 'user' | 'admin';
+    role?: "user" | "admin";
 }
 
 export interface IdeTestCase {
@@ -127,73 +128,73 @@ export interface ProjectWorkspace {
     submitted?: boolean;
 }
 
-export type ProjectDifficulty = 'Beginner' | 'Intermediate' | 'Advanced';
+export type ProjectDifficulty = "Beginner" | "Intermediate" | "Advanced";
 
 export type ProjectTech =
-  | 'HTML & CSS'
-  | 'JavaScript'
-  | 'React'
-  | 'TypeScript'
-  | 'Tailwind CSS'
-  | 'Python'
-  | 'C'
-  | 'Full Stack'
-  | 'AI & Automation';
+    | "HTML & CSS"
+    | "JavaScript"
+    | "React"
+    | "TypeScript"
+    | "Tailwind CSS"
+    | "Python"
+    | "C"
+    | "Full Stack"
+    | "AI & Automation";
 
 export interface ProjectStep {
-  id: string;
-  title: string;
-  description: string;
-  instructions: string[];
+    id: string;
+    title: string;
+    description: string;
+    instructions: string[];
 }
 
 export interface ProjectTestCase {
-  id: string;
-  label: string;
-  /** How the test checks the workspace files. */
-  kind: 'file-exists' | 'non-empty' | 'contains' | 'regex';
-  file?: string;
-  pattern?: string;
+    id: string;
+    label: string;
+    /** How the test checks the workspace files. */
+    kind: "file-exists" | "non-empty" | "contains" | "regex";
+    file?: string;
+    pattern?: string;
 }
 
 export interface ProjectCatalogItem {
-  id: string;
-  title: string;
-  description: string;
-  /** Image URL or data URL. Empty string uses the generated preview. */
-  thumbnail: string;
-  technologies: ProjectTech[];
-  difficulty: ProjectDifficulty;
-  duration: string;
-  category: string;
-  learningObjectives: string[];
-  features: string[];
-  requirements: string[];
-  steps: ProjectStep[];
-  starterFiles: Record<string, string>;
-  testCases: ProjectTestCase[];
-  featured: boolean;
-  published: boolean;
-  /** ISO date string used for the Recently Added list. */
-  createdAt: string;
-  /** Higher values rank first in Trending Projects. */
-  trendScore: number;
-  /** True when the learner created the project from Project Hub. */
-  userCreated?: boolean;
+    id: string;
+    title: string;
+    description: string;
+    /** Image URL or data URL. Empty string uses the generated preview. */
+    thumbnail: string;
+    technologies: ProjectTech[];
+    difficulty: ProjectDifficulty;
+    duration: string;
+    category: string;
+    learningObjectives: string[];
+    features: string[];
+    requirements: string[];
+    steps: ProjectStep[];
+    starterFiles: Record<string, string>;
+    testCases: ProjectTestCase[];
+    featured: boolean;
+    published: boolean;
+    /** ISO date string used for the Recently Added list. */
+    createdAt: string;
+    /** Higher values rank first in Trending Projects. */
+    trendScore: number;
+    /** True when the learner created the project from Project Hub. */
+    userCreated?: boolean;
 }
 
-export type ProjectProgressStatus = 'in-progress' | 'completed' | 'submitted';
+export type ProjectProgressStatus = "in-progress" | "completed" | "submitted";
 
 export interface ProjectUserProgress {
-  status: ProjectProgressStatus;
-  completedSteps: string[];
-  completedRequirements: string[];
-  files: Record<string, string>;
-  activePath: string | null;
-  startedAt: string;
-  updatedAt: string;
-  completedAt?: string;
-  submittedAt?: string;
+    status: ProjectProgressStatus;
+    completedSteps: string[];
+    completedRequirements: string[];
+    files: Record<string, string>;
+    activePath: string | null;
+    startedAt: string;
+    updatedAt: string;
+    completedAt?: string;
+    submittedAt?: string;
 }
 
 export interface McqQuestion {
