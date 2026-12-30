@@ -148,7 +148,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
                     (p.title.toLowerCase().includes(q) ||
                         p.description.toLowerCase().includes(q) ||
                         p.category.toLowerCase().includes(q) ||
-                        p.technologies.some((t) => t.toLowerCase().includes(q)))
+                        p.technologies.some((t) => t.toLowerCase().includes(q))),
             )
             .map((p) => ({
                 id: `proj-${p.id}`,
@@ -238,7 +238,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
             meta: `Hub · ${r.category}`,
             icon: "layers",
             action: () => {
-                navigate("learning-hub");
+                navigate("main-courses");
                 setSearchQuery("");
                 setSearchFocused(false);
             },
