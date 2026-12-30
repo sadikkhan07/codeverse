@@ -5,10 +5,13 @@ import * as monaco from 'monaco-editor';
 import {
   AlignLeft,
   Bell,
+  CheckCircle2,
   ChevronDown,
+  ChevronLeft,
   ChevronRight,
   ChevronsLeft,
   ChevronsRight,
+  Circle,
   Code2,
   Coins,
   Download,
@@ -19,6 +22,7 @@ import {
   FolderOpen,
   FolderPlus,
   FolderTree,
+  ListChecks,
   Maximize,
   Minimize,
   PanelBottomClose,
@@ -26,6 +30,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Play,
+  PlayCircle,
   RotateCcw,
   Save,
   Search,
@@ -38,19 +43,40 @@ import {
 import { Icon } from './Icon';
 import { useCodeVerse } from '../context/CodeVerseContext';
 import { runCode } from '../lib/execution';
+import { runProjectTests, type ProjectTestResult } from '../lib/projectTests';
 import { setupMonacoEnvironment } from '../lib/monacoEnvironment';
-import { ViewId } from '../types/codeverse';
+import { ViewId, ProjectStep, ProjectTestCase, ProjectUserProgress } from '../types/codeverse';
 
 setupMonacoEnvironment();
 loader.config({ monaco });
 
 type LangInfo = { key: string; name: string; logo?: string } | null;
 
+export interface ProjectWorkspaceConfig {
+  projectId: string;
+  title: string;
+  steps: ProjectStep[];
+  requirements: string[];
+  completedSteps: string[];
+  completedRequirements: string[];
+  starterFiles: Record<string, string>;
+  savedFiles: Record<string, string>;
+  savedActivePath: string | null;
+  testCases: ProjectTestCase[];
+  status: ProjectUserProgress['status'];
+  onToggleStep: (stepId: string) => void;
+  onToggleRequirement: (requirement: string) => void;
+  onPersistFiles: (files: Record<string, string>, activePath: string) => void;
+  onSubmit: () => void;
+}
+
 interface OpenIDEWorkspaceProps {
   lang: LangInfo;
   initialCode?: string;
   onCodeChange?: (code: string) => void;
   onExit: () => void;
+  /** When set, the IDE runs in project mode with instructions, steps and tests. */
+  project?: ProjectWorkspaceConfig;
 }
 
 interface TermLine {
@@ -305,7 +331,9 @@ export const OpenIDEWorkspace: React.FC<OpenIDEWorkspaceProps> = ({
   initialCode = '',
   onCodeChange,
   onExit,
+  project,
 }) => {
+  const projectMode = Boolean(project);
   const ctx = useCodeVerse();
   const {
     user,
@@ -318,6 +346,13 @@ export const OpenIDEWorkspace: React.FC<OpenIDEWorkspaceProps> = ({
 
   // --- File / Project state ---
   const [files, setFiles] = useState<Record<string, string>>(() => {
+    if (project) {
+      const merged = { ...project.starterFiles };
+      for (const [p, content] of Object.entries(project.savedFiles ?? {})) {
+        merged[p] = content;
+      }
+      return merged;
+    }
     const base = starterProject(lang?.key);
     if (initialCode && !isWebLang(lang?.key)) {
       const first = Object.keys(base)[0];
@@ -325,8 +360,19 @@ export const OpenIDEWorkspace: React.FC<OpenIDEWorkspaceProps> = ({
     }
     return base;
   });
-  const [activePath, setActivePath] = useState<string>(() => Object.keys(files)[0] ?? 'main.js');
-  const [openTabs, setOpenTabs] = useState<string[]>(() => Object.keys(files).slice(0, 2));
+  const [activePath, setActivePath] = useState<string>(() => {
+    if (project?.savedActivePath && files[project.savedActivePath] !== undefined) {
+      return project.savedActivePath;
+    }
+    return Object.keys(files)[0] ?? 'main.js';
+  });
+  const [openTabs, setOpenTabs] = useState<string[]>(() => {
+    const keys = Object.keys(files).slice(0, 2);
+    if (project?.savedActivePath && files[project.savedActivePath] !== undefined && !keys.includes(project.savedActivePath)) {
+      keys.unshift(project.savedActivePath);
+    }
+    return keys;
+  });
   const [expandedDirs, setExpandedDirs] = useState<Record<string, boolean>>({ '': true, src: true });
   const [selectedDir, setSelectedDir] = useState<string>('');
   const [creating, setCreating] = useState<'file' | 'folder' | null>(null);
@@ -336,20 +382,27 @@ export const OpenIDEWorkspace: React.FC<OpenIDEWorkspaceProps> = ({
   // --- Panel visibility & sizing ---
   const [explorerOpen, setExplorerOpen] = useState(true);
   const [outputOpen, setOutputOpen] = useState(true);
-  const [explorerPct, setExplorerPct] = useState(17);
-  const [outputPct, setOutputPct] = useState(18);
+  const [explorerPct, setExplorerPct] = useState(project ? 24 : 17);
+  const [outputPct, setOutputPct] = useState(project ? 24 : 18);
   const [termPct, setTermPct] = useState(20);
   const [termCollapsed, setTermCollapsed] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
 
   // --- Responsive state ---
   const [viewportWidth, setViewportWidth] = useState(() => (typeof window !== 'undefined' ? window.innerWidth : 1440));
-  const [mobilePanel, setMobilePanel] = useState<'editor' | 'explorer' | 'output' | 'terminal'>('editor');
+  const [mobilePanel, setMobilePanel] = useState<'editor' | 'explorer' | 'output' | 'terminal' | 'project'>('editor');
+
+  // --- Project mode state ---
+  const [leftTab, setLeftTab] = useState<'project' | 'explorer'>(project ? 'project' : 'explorer');
+  const [activeStepIndex, setActiveStepIndex] = useState(0);
+  const [testResults, setTestResults] = useState<ProjectTestResult[] | null>(null);
+  const projectRef = useRef(project);
+  projectRef.current = project;
 
   // --- Run / Output / Terminal state ---
   const [output, setOutput] = useState<{ stdout: string; stderr: string; status: string; timeMs?: number } | null>(null);
   const [isRunning, setIsRunning] = useState(false);
-  const [rightTab, setRightTab] = useState<'output' | 'preview'>('output');
+  const [rightTab, setRightTab] = useState<'output' | 'preview' | 'tests'>('output');
   const [stdinValue, setStdinValue] = useState('');
   const [termInput, setTermInput] = useState('');
   const [termLines, setTermLines] = useState<TermLine[]>([
@@ -391,6 +444,16 @@ export const OpenIDEWorkspace: React.FC<OpenIDEWorkspaceProps> = ({
     onCodeChange?.(files[activePath] ?? '');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activePath]);
+
+  // Project mode: persist workspace changes back to the project progress store.
+  useEffect(() => {
+    if (!projectMode) return;
+    const t = setTimeout(() => {
+      projectRef.current?.onPersistFiles(files, activePath);
+    }, 400);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [files, activePath, projectMode, project?.projectId]);
 
   // Scroll terminal to bottom when lines change
   useEffect(() => {
@@ -603,8 +666,17 @@ export const OpenIDEWorkspace: React.FC<OpenIDEWorkspaceProps> = ({
   const handleSaveProject = useCallback(() => {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify({ files, activePath, savedAt: Date.now() }));
+      if (projectRef.current) {
+        projectRef.current.onPersistFiles(files, activePath);
+      }
       setUnsavedPaths({});
-      pushToast('Project saved', `${Object.keys(files).length} file(s) saved locally. Ctrl+S to save again.`, 'success');
+      pushToast(
+        'Project saved',
+        projectRef.current
+          ? `${Object.keys(files).length} file(s) saved to your project. Ctrl+S to save again.`
+          : `${Object.keys(files).length} file(s) saved locally. Ctrl+S to save again.`,
+        'success'
+      );
     } catch {
       pushToast('Save failed', 'Local storage is unavailable or full.', 'error');
     }
@@ -806,6 +878,14 @@ export const OpenIDEWorkspace: React.FC<OpenIDEWorkspaceProps> = ({
   }, []);
 
   const handleResetFile = () => {
+    if (projectRef.current) {
+      const starterContent = projectRef.current.starterFiles[activePath];
+      if (starterContent !== undefined) {
+        setFiles((prev) => ({ ...prev, [activePath]: starterContent }));
+        pushToast('Reset file', `${activePath} restored to the project starter code.`, 'gold');
+      }
+      return;
+    }
     const starter = starterProject(langKey);
     if (Object.prototype.hasOwnProperty.call(starter, activePath)) {
       setFiles((prev) => ({ ...prev, [activePath]: starter[activePath] }));
@@ -814,6 +894,27 @@ export const OpenIDEWorkspace: React.FC<OpenIDEWorkspaceProps> = ({
       setFiles((prev) => ({ ...prev, [activePath]: '' }));
     }
   };
+
+  // --- Project mode: run test cases against workspace files ---
+  const handleRunProjectTests = useCallback(() => {
+    const p = projectRef.current;
+    if (!p) return;
+    const results = runProjectTests(p.testCases, files);
+    setTestResults(results);
+    setRightTab('tests');
+    if (isMobile) setMobilePanel('output');
+    appendTerm('cmd', `$ test ${p.projectId}`);
+    results.forEach((r) => {
+      appendTerm(r.passed ? 'stdout' : 'stderr', `${r.passed ? 'PASS' : 'FAIL'} · ${r.label} — ${r.detail}`);
+    });
+    const passed = results.filter((r) => r.passed).length;
+    appendTerm('info', `Project tests: ${passed}/${results.length} passed`);
+    pushToast(
+      passed === results.length ? 'All project tests passed' : 'Some project tests failed',
+      `${passed}/${results.length} checks passed. See the Tests tab.`,
+      passed === results.length ? 'success' : 'error'
+    );
+  }, [files, isMobile, appendTerm, pushToast]);
 
   // --- Explorer tree rendering ---
   const renderTree = (node: TreeDir, depth: number): React.ReactNode => {
@@ -916,6 +1017,318 @@ export const OpenIDEWorkspace: React.FC<OpenIDEWorkspaceProps> = ({
   const workspaceBodyRef = useRef<HTMLDivElement>(null);
   const bodyHeight = workspaceBodyRef.current?.clientHeight || 600;
   const termHeightPx = termCollapsed ? 34 : Math.max(90, Math.round((bodyHeight * termPct) / 100));
+
+  const renderProjectPanel = () => {
+    if (!project) return null;
+    const p = project;
+    const totalSteps = p.steps.length;
+    const doneSteps = p.steps.filter((s) => p.completedSteps.includes(s.id)).length;
+    const pct = totalSteps > 0 ? Math.round((doneSteps / totalSteps) * 100) : 0;
+    const activeIndex = Math.min(Math.max(activeStepIndex, 0), Math.max(totalSteps - 1, 0));
+    const activeStep = p.steps[activeIndex];
+    const allDone = totalSteps > 0 && doneSteps === totalSteps;
+    const submitted = p.status === 'submitted';
+    const passedTests = testResults?.filter((r) => r.passed).length ?? 0;
+
+    return (
+      <div className="flex flex-col h-full min-h-0">
+        <div className="px-3 py-2 border-b hud-border bg-ss-dark-roast/90 flex items-center justify-between gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 min-w-0">
+            <ListChecks className="w-3.5 h-3.5 text-accent-amber shrink-0" />
+            <span className="font-mono text-[11px] font-semibold tracking-wider uppercase text-text-primary truncate">
+              Project
+            </span>
+          </div>
+          <span
+            className={`font-mono text-[9px] font-semibold uppercase tracking-wider rounded px-1.5 py-0.5 border shrink-0 ${
+              submitted
+                ? 'text-success border-success/40 bg-success/10'
+                : allDone
+                  ? 'text-accent-amber border-accent-gold/40 bg-accent-gold/10'
+                  : 'text-text-muted border-outline bg-ss-charcoal'
+            }`}
+          >
+            {submitted ? 'Submitted' : allDone ? 'Ready' : `${doneSteps}/${totalSteps} steps`}
+          </span>
+        </div>
+
+        <div className="flex-1 min-h-0 overflow-y-auto p-3 space-y-4">
+          <div>
+            <h2 className="font-headline text-sm font-semibold text-text-primary leading-snug">{p.title}</h2>
+            <div className="mt-2 flex items-center justify-between font-mono text-[10px] text-text-muted">
+              <span>Progress</span>
+              <span className="tabular-nums text-text-secondary">{pct}%</span>
+            </div>
+            <div className="mt-1 h-1.5 rounded-full bg-ss-dark-roast overflow-hidden">
+              <div
+                className={`h-full rounded-full transition-all duration-300 ${submitted ? 'bg-success' : 'bg-accent-gold'}`}
+                style={{ width: `${pct}%` }}
+              />
+            </div>
+          </div>
+
+          {totalSteps > 0 && activeStep && (
+            <div className="space-y-2">
+              <div className="font-mono text-[10px] font-semibold tracking-wider uppercase text-text-muted">
+                Steps
+              </div>
+              <div className="space-y-1">
+                {p.steps.map((step, idx) => {
+                  const done = p.completedSteps.includes(step.id);
+                  const isActive = idx === activeIndex;
+                  return (
+                    <button
+                      key={step.id}
+                      type="button"
+                      onClick={() => setActiveStepIndex(idx)}
+                      className={`w-full flex items-center gap-2 px-2 py-1.5 rounded text-left text-[11px] transition-colors cursor-pointer border ${
+                        isActive
+                          ? 'bg-accent-gold/10 text-accent-amber border-accent-gold/40'
+                          : 'text-text-secondary border-transparent hover:bg-ss-slate/60 hover:text-text-primary'
+                      }`}
+                    >
+                      {done ? (
+                        <CheckCircle2 className="w-3.5 h-3.5 text-success shrink-0" />
+                      ) : (
+                        <Circle className="w-3.5 h-3.5 text-text-muted shrink-0" />
+                      )}
+                      <span className="font-mono text-[10px] text-text-muted shrink-0">{idx + 1}.</span>
+                      <span className="truncate font-title font-semibold">{step.title}</span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="rounded-lg border hud-border bg-ss-dark-roast/70 p-2.5 space-y-2">
+                <div>
+                  <p className="font-title text-xs font-semibold text-text-primary">{activeStep.title}</p>
+                  <p className="font-body text-[11px] text-text-secondary leading-relaxed mt-0.5">{activeStep.description}</p>
+                </div>
+                {activeStep.instructions.length > 0 && (
+                  <ol className="list-decimal list-inside space-y-1 font-body text-[11px] text-text-secondary">
+                    {activeStep.instructions.map((ins, i) => (
+                      <li key={i} className="leading-relaxed">{ins}</li>
+                    ))}
+                  </ol>
+                )}
+                <div className="flex items-center gap-1.5 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => setActiveStepIndex((i) => Math.max(0, i - 1))}
+                    disabled={activeIndex === 0}
+                    className="inline-flex items-center gap-1 px-2 py-1 rounded bg-ss-charcoal border hud-border text-[10px] font-mono text-text-secondary hover:text-text-primary disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                  >
+                    <ChevronLeft className="w-3 h-3" /> Prev
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setActiveStepIndex((i) => Math.min(totalSteps - 1, i + 1))}
+                    disabled={activeIndex >= totalSteps - 1}
+                    className="inline-flex items-center gap-1 px-2 py-1 rounded bg-ss-charcoal border hud-border text-[10px] font-mono text-text-secondary hover:text-text-primary disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                  >
+                    Next <ChevronRight className="w-3 h-3" />
+                  </button>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const wasDone = p.completedSteps.includes(activeStep.id);
+                    p.onToggleStep(activeStep.id);
+                    if (!wasDone && activeIndex < totalSteps - 1) setActiveStepIndex(activeIndex + 1);
+                  }}
+                  className={`w-full inline-flex items-center justify-center gap-1.5 px-2 py-1.5 rounded text-[11px] font-semibold transition-colors cursor-pointer ${
+                    p.completedSteps.includes(activeStep.id)
+                      ? 'bg-success/15 text-success border border-success/40 hover:bg-success/25'
+                      : 'bg-accent-gold text-text-on-gold hover:bg-accent-amber'
+                  }`}
+                >
+                  {p.completedSteps.includes(activeStep.id) ? (
+                    <>
+                      <CheckCircle2 className="w-3.5 h-3.5" /> Step completed
+                    </>
+                  ) : (
+                    <>
+                      <Circle className="w-3.5 h-3.5" /> Mark step complete
+                    </>
+                  )}
+                </button>
+              </div>
+            </div>
+          )}
+
+          {p.requirements.length > 0 && (
+            <div className="space-y-1.5">
+              <div className="font-mono text-[10px] font-semibold tracking-wider uppercase text-text-muted">
+                Requirements checklist
+              </div>
+              {p.requirements.map((req) => {
+                const done = p.completedRequirements.includes(req);
+                return (
+                  <button
+                    key={req}
+                    type="button"
+                    onClick={() => p.onToggleRequirement(req)}
+                    className="w-full flex items-start gap-2 text-left rounded px-1.5 py-1 hover:bg-ss-slate/50 transition-colors cursor-pointer"
+                  >
+                    {done ? (
+                      <CheckCircle2 className="w-3.5 h-3.5 text-success shrink-0 mt-0.5" />
+                    ) : (
+                      <Circle className="w-3.5 h-3.5 text-text-muted shrink-0 mt-0.5" />
+                    )}
+                    <span className={`font-body text-[11px] leading-relaxed ${done ? 'text-text-muted line-through' : 'text-text-secondary'}`}>
+                      {req}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          <div className="space-y-2 border-t hud-border pt-3">
+            <div className="flex items-center justify-between font-mono text-[10px] text-text-muted">
+              <span>Tests</span>
+              <span className="tabular-nums text-text-secondary">
+                {testResults ? `${passedTests}/${testResults.length} passed` : 'Not run'}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={handleRunProjectTests}
+              className="w-full inline-flex items-center justify-center gap-1.5 px-2 py-1.5 rounded bg-ss-charcoal border hud-border text-[11px] font-semibold text-text-primary hover:bg-ss-slate transition-colors cursor-pointer"
+            >
+              <PlayCircle className="w-3.5 h-3.5 text-accent-amber" /> Run project tests
+            </button>
+            {submitted ? (
+              <div className="w-full inline-flex items-center justify-center gap-1.5 px-2 py-1.5 rounded bg-success/15 text-success border border-success/40 text-[11px] font-semibold">
+                <CheckCircle2 className="w-3.5 h-3.5" /> Project submitted
+              </div>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  onClick={() => p.onSubmit()}
+                  disabled={!allDone}
+                  className={`w-full inline-flex items-center justify-center gap-1.5 px-2 py-1.5 rounded text-[11px] font-semibold transition-colors whitespace-nowrap ${
+                    allDone
+                      ? 'bg-accent-gold text-text-on-gold hover:bg-accent-amber cursor-pointer'
+                      : 'bg-ss-slate/60 text-text-muted cursor-not-allowed'
+                  }`}
+                >
+                  Submit project
+                </button>
+                {!allDone && (
+                  <p className="font-mono text-[10px] text-text-muted leading-relaxed">
+                    Complete every step to unlock submission.
+                  </p>
+                )}
+              </>
+            )}
+          </div>
+        </div>
+      </div>
+    );
+  };
+
+  const renderTestsPanel = () => {
+    if (!project) return null;
+    const results = testResults;
+    const passed = results?.filter((r) => r.passed).length ?? 0;
+    return (
+      <div className="flex-1 min-h-0 flex flex-col">
+        <div className="px-2 py-1.5 border-b hud-border bg-ss-dark-roast/60 flex items-center justify-between shrink-0">
+          <span className="font-mono text-[10px] text-text-muted">
+            {results ? `${passed}/${results.length} tests passed` : 'Project test results'}
+          </span>
+          <button
+            type="button"
+            onClick={handleRunProjectTests}
+            className="font-mono text-[10px] text-accent-amber hover:underline cursor-pointer flex items-center gap-1"
+          >
+            <RotateCcw className="w-3 h-3" /> Run tests
+          </button>
+        </div>
+        {!results ? (
+          <div className="flex-1 flex flex-col items-center justify-center gap-2 p-4 text-center">
+            <ListChecks className="w-6 h-6 text-accent-amber/80" />
+            <p className="font-body text-xs text-text-muted leading-relaxed">
+              Run the project checks to verify your work.
+            </p>
+            <button
+              type="button"
+              onClick={handleRunProjectTests}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-accent-gold text-text-on-gold text-xs font-semibold hover:bg-accent-amber cursor-pointer"
+            >
+              <PlayCircle className="w-3.5 h-3.5" /> Run Tests
+            </button>
+          </div>
+        ) : results.length === 0 ? (
+          <div className="flex-1 p-3">
+            <p className="font-body text-xs text-text-muted">This project has no test cases.</p>
+          </div>
+        ) : (
+          <div className="flex-1 min-h-0 overflow-y-auto p-2 space-y-1.5">
+            {results.map((r) => (
+              <div
+                key={r.id}
+                className={`rounded border px-2 py-1.5 ${
+                  r.passed ? 'border-success/30 bg-success/5' : 'border-error/30 bg-error/5'
+                }`}
+              >
+                <div className="flex items-start gap-1.5">
+                  {r.passed ? (
+                    <CheckCircle2 className="w-3.5 h-3.5 text-success shrink-0 mt-0.5" />
+                  ) : (
+                    <X className="w-3.5 h-3.5 text-error shrink-0 mt-0.5" />
+                  )}
+                  <div className="min-w-0">
+                    <p className={`font-mono text-[11px] font-semibold break-words ${r.passed ? 'text-success' : 'text-error'}`}>
+                      {r.label}
+                    </p>
+                    <p className="font-mono text-[10px] text-text-muted break-words mt-0.5">{r.detail}</p>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    );
+  };
+
+  const renderLeftPanel = () => {
+    if (!projectMode) return renderExplorerContent();
+    return (
+      <div className="flex flex-col h-full min-h-0 bg-bg-secondary/95">
+        <div className="flex items-center border-b hud-border bg-ss-dark-roast/90 shrink-0">
+          <button
+            type="button"
+            onClick={() => setLeftTab('project')}
+            className={`flex-1 inline-flex items-center justify-center gap-1.5 px-2 py-2 text-[11px] font-mono font-semibold border-b-2 transition-colors cursor-pointer ${
+              leftTab === 'project'
+                ? 'text-accent-amber border-accent-gold bg-ss-charcoal/60'
+                : 'text-text-muted border-transparent hover:text-text-primary'
+            }`}
+          >
+            <ListChecks className="w-3.5 h-3.5" /> Project
+          </button>
+          <button
+            type="button"
+            onClick={() => setLeftTab('explorer')}
+            className={`flex-1 inline-flex items-center justify-center gap-1.5 px-2 py-2 text-[11px] font-mono font-semibold border-b-2 transition-colors cursor-pointer ${
+              leftTab === 'explorer'
+                ? 'text-accent-amber border-accent-gold bg-ss-charcoal/60'
+                : 'text-text-muted border-transparent hover:text-text-primary'
+            }`}
+          >
+            <FolderTree className="w-3.5 h-3.5" /> Explorer
+          </button>
+        </div>
+        <div className="flex-1 min-h-0 overflow-hidden">
+          {leftTab === 'project' ? renderProjectPanel() : renderExplorerContent()}
+        </div>
+      </div>
+    );
+  };
 
   const renderExplorerContent = () => (
     <div className="flex flex-col h-full min-h-0 bg-bg-secondary/95">
@@ -1292,6 +1705,17 @@ export const OpenIDEWorkspace: React.FC<OpenIDEWorkspaceProps> = ({
         >
           <Eye className="w-3 h-3" /> Preview
         </button>
+        {projectMode && (
+          <button
+            type="button"
+            onClick={() => setRightTab('tests')}
+            className={`flex-1 px-3 py-2 text-xs font-semibold font-mono transition-colors cursor-pointer border-b-2 flex items-center justify-center gap-1.5 ${
+              rightTab === 'tests' ? 'text-accent-amber border-accent-gold bg-ss-charcoal/60' : 'text-text-muted border-transparent hover:text-text-primary'
+            }`}
+          >
+            <ListChecks className="w-3 h-3" /> Tests
+          </button>
+        )}
         <button
           type="button"
           title="Close Output panel"
@@ -1306,7 +1730,9 @@ export const OpenIDEWorkspace: React.FC<OpenIDEWorkspaceProps> = ({
       </div>
 
       {/* Tab content */}
-      {rightTab === 'output' ? (
+      {rightTab === 'tests' && project ? (
+        renderTestsPanel()
+      ) : rightTab === 'output' ? (
         <div className="flex-1 min-h-0 overflow-y-auto p-3 font-mono text-[11px] text-text-secondary space-y-2.5">
           {output ? (
             <>
@@ -1519,21 +1945,29 @@ export const OpenIDEWorkspace: React.FC<OpenIDEWorkspaceProps> = ({
           }}
         />
 
-        <nav aria-label="IDE Breadcrumb" className="hidden md:flex items-center gap-1.5 text-xs shrink-0">
+        <nav aria-label="IDE Breadcrumb" className="hidden md:flex items-center gap-1.5 text-xs shrink-0 min-w-0">
           <span className="text-text-muted">/</span>
           <button
             type="button"
             onClick={onExit}
             className="font-title text-xs font-semibold text-text-secondary hover:text-accent-amber transition-colors cursor-pointer whitespace-nowrap"
           >
-            Practice Center
+            {projectMode ? 'Project Hub' : 'Practice Center'}
           </button>
           <span className="text-text-muted">›</span>
-          <span className="font-title text-xs font-semibold text-text-primary whitespace-nowrap">Open IDE</span>
-          {lang?.name && (
-            <span className="font-mono text-[10px] text-accent-amber bg-accent-gold/10 border border-accent-gold/30 rounded px-1.5 py-0.5 ml-1">
-              {lang.name}
+          <span className="font-title text-xs font-semibold text-text-primary whitespace-nowrap truncate max-w-[220px]">
+            {projectMode ? project?.title : 'Open IDE'}
+          </span>
+          {projectMode ? (
+            <span className="font-mono text-[10px] text-accent-amber bg-accent-gold/10 border border-accent-gold/30 rounded px-1.5 py-0.5 ml-1 shrink-0">
+              Project Workspace
             </span>
+          ) : (
+            lang?.name && (
+              <span className="font-mono text-[10px] text-accent-amber bg-accent-gold/10 border border-accent-gold/30 rounded px-1.5 py-0.5 ml-1">
+                {lang.name}
+              </span>
+            )
           )}
         </nav>
       </div>
@@ -1715,11 +2149,12 @@ export const OpenIDEWorkspace: React.FC<OpenIDEWorkspaceProps> = ({
         <div className="flex items-center border-b hud-border bg-ss-dark-roast shrink-0 px-1 py-1 gap-1 overflow-x-auto">
           {(
             [
-              { id: 'editor', label: 'Editor', icon: <Code2 className="w-3 h-3" /> },
-              { id: 'explorer', label: 'Explorer', icon: <FolderTree className="w-3 h-3" /> },
-              { id: 'output', label: 'Output', icon: <Eye className="w-3 h-3" /> },
-              { id: 'terminal', label: 'Terminal', icon: <Terminal className="w-3 h-3" /> },
-            ] as const
+              ...(projectMode ? [{ id: 'project' as const, label: 'Project', icon: <ListChecks className="w-3 h-3" /> }] : []),
+              { id: 'editor' as const, label: 'Editor', icon: <Code2 className="w-3 h-3" /> },
+              { id: 'explorer' as const, label: 'Explorer', icon: <FolderTree className="w-3 h-3" /> },
+              { id: 'output' as const, label: 'Output', icon: <Eye className="w-3 h-3" /> },
+              { id: 'terminal' as const, label: 'Terminal', icon: <Terminal className="w-3 h-3" /> },
+            ]
           ).map((p) => (
             <button
               key={p.id}
@@ -1737,6 +2172,7 @@ export const OpenIDEWorkspace: React.FC<OpenIDEWorkspaceProps> = ({
           ))}
         </div>
         <div className="flex-1 min-h-0 w-full relative">
+          {mobilePanel === 'project' && projectMode && renderProjectPanel()}
           {mobilePanel === 'explorer' && renderExplorerContent()}
           {mobilePanel === 'editor' && renderEditorPanel()}
           {mobilePanel === 'output' && renderOutputPanel()}
@@ -1757,8 +2193,8 @@ export const OpenIDEWorkspace: React.FC<OpenIDEWorkspaceProps> = ({
         <div className="flex-1 min-h-0 w-full relative flex">
           {/* Explorer collapsible drawer on tablet */}
           {explorerOpen && (
-            <div className="absolute left-0 top-0 bottom-0 w-64 max-w-[65vw] z-30 shadow-2xl border-r hud-border">
-              {renderExplorerContent()}
+            <div className={`absolute left-0 top-0 bottom-0 ${projectMode ? 'w-80' : 'w-64'} max-w-[80vw] z-30 shadow-2xl border-r hud-border`}>
+              {renderLeftPanel()}
             </div>
           )}
           <div
@@ -1793,7 +2229,7 @@ export const OpenIDEWorkspace: React.FC<OpenIDEWorkspaceProps> = ({
         <div ref={workspaceRef} className="w-full h-full" style={desktopBodyGridStyle}>
           {/* Explorer — column 1, spans full height on left */}
           <div className="min-w-0 min-h-0 h-full relative overflow-hidden" style={{ gridColumn: '1', gridRow: '1 / -1', visibility: explorerOpen ? 'visible' : 'hidden' }}>
-            {explorerOpen && renderExplorerContent()}
+            {explorerOpen && renderLeftPanel()}
             {/* Explorer resize handle */}
             {explorerOpen && (
               <div

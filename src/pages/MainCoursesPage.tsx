@@ -27,7 +27,6 @@ export const MainCoursesPage: React.FC = () => {
     const [quizSubmitted, setQuizSubmitted] = useState<Record<string, boolean>>({});
     const [practiceDone, setPracticeDone] = useState<Record<string, boolean>>({});
 
-<<<<<<< Updated upstream
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     const seenTech = new Set<string>();
@@ -47,18 +46,6 @@ export const MainCoursesPage: React.FC = () => {
     }
     return result;
   }, [catalogCourses, query]);
-=======
-    const filtered = useMemo(() => {
-        const q = query.trim().toLowerCase();
-        return catalogCourses.filter((course) => {
-            if (!q) return true;
-            return [course.title, course.description, course.language, course.level, ...(course.topics || [])]
-                .join(" ")
-                .toLowerCase()
-                .includes(q);
-        });
-    }, [catalogCourses, query]);
->>>>>>> Stashed changes
 
     const activeCourse = useMemo(
         () => catalogCourses.find((c) => c.id === activeCourseId) ?? null,

@@ -1,46 +1,62 @@
 # CodeVerse — Project Knowledge
 
 ## What this is
-A React + Vite single-page site called **CodeVerse**. It has two routes:
-- `/` — `src/pages/LandingPage.jsx`: a scroll-driven landing page that uses a Three.js / GSAP "two Earths collide and reveal the CodeVerse planet" intro (`src/components/collision/CollisionExperience.jsx`) plus landing sections in `src/components/landing/`.
-- `/dashboard` — `src/pages/DashboardPage.jsx`: dashboard UI mockup with `src/components/dashboard/Sidebar.jsx`. Uses hard-coded sample user data; comments say Convex/Clerk integration is planned but not present.
-- Any other path redirects to `/` (`src/App.jsx`).
+CodeVerse is a single-page React 19 + Vite app for learning to code. It is a full app, not a mockup: it has 20+ views (landing, dashboard, courses, learning paths, practice center, projects, MCQ arena, challenges, leaderboard, AI mentor, messages, parties, voice room, code coins, store, achievements, profile, progress, settings).
 
-Entry point is `main.jsx` at the repo root (loaded by `index.html`), which mounts `src/App.jsx`.
+The landing view (`/` visually, `activeView === 'landing'`) is a scroll-driven Three.js + GSAP intro (`src/components/collision/CollisionExperience.jsx`). All other views render inside `Layout` (`src/components/Layout.tsx`) with a sidebar and top bar.
+
+There is no URL router. Navigation is state-based: `activeView` in `CodeVerseContext` selects the page in `App.tsx` (`ViewRouter`).
 
 ## Commands
-- Install: `npm install`
-- Dev server: `npm run dev` (alias `npm start`) — Vite
-- Build: `npm run build` (outputs to `dist/`)
-- Preview build: `npm run preview`
-- No test script and no lint script exist. `puppeteer-core` is in devDependencies for browser scripting, but no script uses it yet.
+| Command | Purpose |
+|---|---|
+| `npm install` | Install dependencies |
+| `npm run dev` | Vite dev server |
+| `npm run build` | Build to `dist/` |
+| `npm run preview` | Preview the production build |
+| `npm start` | Express server (`server.js`) on port 28443, serves `dist/` and stub `/api/*` routes |
 
-## Architecture
-- `src/pages/` — route pages.
-- `src/components/landing/` — landing page sections (Navigation, FeaturedPaths, PlatformFeatures, CommunitySection, CTASection, Footer).
-- `src/components/collision/` — the GSAP ScrollTrigger + React Three Fiber collision intro.
-  - `CollisionExperience.jsx` is the file imported by `LandingPage.jsx`. It pins a full-screen Canvas for the scroll-driven sequence (two Earths → collision flash/shockwave → GPU particles → viewport obstruction → clear → new world → hero/nav reveal).
-  - `textures.js` generates procedural canvas textures (Earth albedo/bump/roughness/clouds, new world maps, nebula, glow) and disposes them on unmount.
-  - `shaders.js` holds GLSL for particles, cloud billboards, shards, atmosphere, shockwave, stars and the new-world ring.
-  - `_original.jsx`, `_fixed.jsx`, `_working.jsx` are older full backup copies (not imported).
-- `src/components/threed/` — reusable Three.js pieces (CodeVerseStructure, InteractiveObject, OrbitalRings, ParticleSystem). Not currently imported by pages — check before assuming they are used.
-- `src/components/dashboard/` — dashboard sidebar.
-- `src/lib/utils.js` — `cn()` helper (clsx + tailwind-merge) and `CODEVERSE_COLORS` palette.
-- `src/index.css` — Tailwind v4 entry, imports `../tailwind.config.js` via `@config`, and has base/component layers (glass-panel, reduced-motion rules).
+No test script and no lint script exist. `puppeteer-core` is installed for browser scripting, but no script uses it yet.
+
+## Key files and directories
+- `src/main.jsx` — entry point (loaded by `index.html`), mounts `src/App.tsx`.
+- `src/App.tsx` — mounts `CodeVerseProvider`, renders `ViewRouter` from `activeView`.
+- `src/context/CodeVerseContext.tsx` — central state, actions, and `localStorage` persistence (`STORAGE_KEY = 'codeverse_os_state_v1'`). `loadState()` merges persisted state with defaults and falls back if parse fails. Also holds toasts (`pushToast`/`dismissToast`).
+- `src/data/seedData.ts` — initial state: user, IDE problems, achievements, courses, projects, etc.
+- `src/data/curriculum.ts`, `courseContent.ts`, `learningPaths.ts`, `codePacks*.ts`, `topicQuizzes*.ts`, `courseTopics*.ts` — course, path, code, and quiz content.
+- `src/pages/` — one file per view. `LandingPage.tsx` has no Layout; the rest render inside it.
+- `src/components/landing/` — landing sections (Navigation, FeaturedPaths, PlatformFeatures, CommunitySection, CTASection, Footer).
+- `src/components/collision/` — scroll intro: `CollisionExperience.jsx` (Canvas + ScrollTrigger), `textures.js` (procedural textures), `shaders.js` (GLSL), `CodeBackground.jsx`.
+- `src/components/learning-paths/` — path card, detail, and module view.
+- `src/components/Layout.tsx` — sidebar, top bar, global search.
+- `src/components/Icon.tsx` — `ICON_MAP` for lucide icons; unknown names fall back to `Terminal`.
+- `src/components/TechLogo.tsx` — technology logos (uses `devicon`).
+- `src/components/OpenIDEWorkspace.tsx` — in-browser editor (Monaco) workspace.
+- `src/components/CourseLessonView.tsx`, `Toast.tsx` — lesson view and toast container.
+- `src/lib/utils.js` — `cn()` helper (clsx + tailwind-merge) and `CODEVERSE_COLORS`.
+- `src/lib/execution.ts` — real code execution client (`runCode`).
+- `src/lib/monacoEnvironment.ts` — Monaco worker setup.
+- `src/types/codeverse.ts` — shared TypeScript types.
+- `server.js` — Express server: stub `/api/*` routes, serves `dist/`, SPA fallback to `dist/index.html`.
+- `dist/` — build output. Do not edit by hand.
+
+## Data flow
+- State lives in `CodeVerseContext` and persists to `localStorage` under `codeverse_os_state_v1`.
+- Code Run/Submit uses `src/lib/execution.ts`. It calls the URL in `VITE_EXECUTION_API_URL` (optional `VITE_EXECUTION_API_KEY`). If the URL is not set, it returns `NOT_CONFIGURED` ("Execution provider not configured") instead of fake success. See `EXECUTION.md`.
+- AI Mentor needs `GEMINI_API_KEY` (see `.env.example`).
 
 ## Styling and conventions
-- Tailwind CSS v4 through `@tailwindcss/postcss` (configured in `postcss.config.js` and `tailwind.config.js`).
-- Custom theme colors: `dark #213843`, `teal #468D8B`, `slate #7483A8`, `warm #F6DAC0`, `amber #FEAF76`, `rust #DA6D58`. Use these tokens instead of raw hex when possible.
-- Import alias `@` → `./src` (set in `vite.config.js`). Prefer `@/...` imports, matching existing files.
-- Components use JSX with named exports for pages/sections (`export function X` / `export default` as appropriate) and functional React 19 style.
-- Icons come from `lucide-react`; animations use `gsap` (with `ScrollTrigger`); 3D uses `@react-three/fiber` + `@react-three/drei` + `three`.
+- Tailwind CSS v4 through `@tailwindcss/postcss`. `src/index.css` imports Tailwind and loads `tailwind.config.js` via `@config`. Keep both in sync when adding theme values.
+- Theme colors: `dark #213843`, `teal #468D8B`, `slate #7483A8`, `warm #F6DAC0`, `amber #FEAF76`, `rust #DA6D58`. Prefer tokens over raw hex.
+- Import alias `@` → `./src` (set in `vite.config.js`). Prefer `@/...` imports.
+- React 19 functional components. Named exports for pages/sections; default exports where already used.
+- Icons from `lucide-react` via `ICON_MAP` in `src/components/Icon.tsx`. Course `logo` values must exist in `ICON_MAP`.
+- Animations use `gsap` (with `ScrollTrigger`) and `framer-motion`; 3D uses `@react-three/fiber`, `@react-three/drei`, `three`.
 
 ## Gotchas
-- `vite.config.js` has **no React plugin** (`@vitejs/plugin-react` is not installed). It relies on `esbuild: { loader: 'jsx' }` and Vite's default JSX handling. Automatic JSX runtime works through Vite's esbuild config; if Fast Refresh or full JSX transform features are needed, a plugin would have to be added. Do not assume Fast Refresh works.
-- The collision sequence is fully scroll-driven (`ScrollTrigger` pin + scrub) and reversible. Its progress drives shader uniforms and DOM overlays; `prefers-reduced-motion` skips the pin and renders the static final state.
-- `LandingPage.jsx` wraps the existing hero `<Section>` as `CollisionExperience` children; hero items use `data-cv-reveal` / `data-cv-delay` (hidden by CSS until the final reveal) and `Navigation` is rendered in a fixed wrapper controlled by the cinematic progress.
-- Stray scratch files in the repo root are not part of the app: `collision_part1.txt`, `shockwave_test.txt`, `code-verse-dashboard-demo.html`. Do not treat them as source of truth.
-- The collision intro uses `gsap.registerPlugin(ScrollTrigger)` at module load; scroll-driven phases are documented in the header comment of `CollisionExperience.jsx`.
-- `src/index.css` imports Tailwind v4 and also loads `tailwind.config.js` with `@config`; keep both in sync when adding theme values.
-- `dist/` is a build output and should not be edited by hand.
-- `.agents/types/` holds type stubs for tool definitions; they are not app code.
+- No React plugin in `vite.config.js`. JSX/TSX is compiled by esbuild (`loader: 'tsx'`). Do not assume Fast Refresh or full JSX transform features.
+- Collision intro is fully scroll-driven and reversible. `prefers-reduce-motion` skips the pin and renders the static final state. Landing hero items use `data-cv-reveal` / `data-cv-delay` (hidden by CSS until final reveal).
+- Global search in `Layout` searches `NAV_GROUPS`, catalog courses, learning paths, hub resources, external courses, problems, challenges, projects, and store items. Results are limited to 8.
+- Course catalog is language-first: `CatalogCourse.language`, `topics`, and `logo`. Course progress tracks `lessonsCompleted`/`lessonsTotal` per language. External courses use a `topics` array and topic filters.
+- `server.js` serves from `dist/`. Run `npm run build` before `npm start`.
+- Reset demo data with the in-app "Reset workspace" option or by removing `codeverse_os_state_v1` from `localStorage`.

@@ -66,6 +66,25 @@ export const LEARNING_PATH_DEFS: LearningPathDef[] = [
     ],
   }),
   withTotalHours({
+    id: 'path-react-developer',
+    title: 'React Developer',
+    category: 'Web Development',
+    difficulty: 'Intermediate',
+    description:
+      'Build fast, component-driven interfaces with React hooks, routing, TypeScript, and Utility-first styling.',
+    technologies: ['javascript', 'react', 'typescript', 'tailwind', 'html', 'css'],
+    skills: ['Modern JavaScript', 'React components & props', 'Hooks & state', 'Context & routing', 'TypeScript with React', 'Tailwind CSS interfaces', 'Reusable component design'],
+    prerequisites: ['Basic JavaScript knowledge', 'Basic HTML and CSS'],
+    modules: [
+      mod('rd-js', 'JavaScript Essentials', 'Core language features, functions, arrays, objects, closures, and async patterns.', 'cat-javascript', range(1, 10), 6),
+      mod('rd-react-core', 'React Foundations', 'Components, props, state, hooks, and context for interactive UIs.', 'cat-react', range(1, 8), 8),
+      mod('rd-ts', 'TypeScript for React', 'Type annotations, interfaces, and generics for component code.', 'cat-ts-internals', range(1, 6), 5),
+      mod('rd-tailwind', 'Tailwind CSS UI', 'Utility-first styling, responsive breakpoints, and theme customization.', 'cat-tailwind', range(6, 14), 6),
+      mod('rd-advanced', 'Advanced React Patterns', 'Routing, state management, and API integration patterns.', 'cat-react', range(9, 16), 7),
+      mod('rd-projects', 'React Project Builds', 'Turn components into complete, polished React applications.', 'cat-react', range(9, 14), 6),
+    ],
+  }),
+  withTotalHours({
     id: 'path-backend-developer',
     title: 'Backend Developer',
     category: 'Web Development',

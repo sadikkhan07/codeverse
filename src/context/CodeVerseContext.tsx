@@ -54,6 +54,14 @@ import {
   getPathStats,
   isModuleLessonsComplete,
 } from '../data/learningPaths';
+import { INITIAL_PROJECT_CATALOG } from '../data/projectCatalog';
+import type {
+  ProjectCatalogItem,
+  ProjectDifficulty,
+  ProjectProgressStatus,
+  ProjectTech,
+  ProjectUserProgress,
+} from '../types/codeverse';
 
 const STORAGE_KEY = 'codeverse_os_state_v1';
 
@@ -81,6 +89,10 @@ interface PersistedState {
   notifications: NotificationItem[];
   settings: UserSettings;
   leaderboard: LeaderboardEntry[];
+  // Projects ecosystem
+  projectCatalog: ProjectCatalogItem[];
+  projectProgress: Record<string, ProjectUserProgress>;
+  projectBookmarks: string[];
 }
 
 function getDefaultState(): PersistedState {
@@ -112,6 +124,9 @@ function getDefaultState(): PersistedState {
     notifications: INITIAL_NOTIFICATIONS,
     settings: INITIAL_SETTINGS,
     leaderboard: INITIAL_LEADERBOARD,
+    projectCatalog: INITIAL_PROJECT_CATALOG,
+    projectProgress: {},
+    projectBookmarks: [],
   };
 }
 
@@ -153,6 +168,10 @@ function loadState(): PersistedState {
       user: { ...defaults.user, ...parsed.user },
       settings: { ...defaults.settings, ...parsed.settings },
       codeDrafts: { ...defaults.codeDrafts, ...parsed.codeDrafts },
+      projectCatalog: Array.isArray(parsed.projectCatalog) ? parsed.projectCatalog : defaults.projectCatalog,
+      projectProgress:
+        parsed.projectProgress && typeof parsed.projectProgress === 'object' ? parsed.projectProgress : {},
+      projectBookmarks: Array.isArray(parsed.projectBookmarks) ? parsed.projectBookmarks : [],
     };
   } catch {
     return getDefaultState();
@@ -195,9 +214,28 @@ interface CodeVerseContextValue extends PersistedState {
   mentorPrefill: string;
   setMentorPrefill: (prompt: string) => void;
   askMentorAbout: (prompt: string) => void;
-  // Projects
+  // Projects (legacy workspaces)
   createProject: (title: string, stack: string, description: string) => void;
   advanceProject: (projectId: string) => void;
+  // Projects ecosystem
+  openProjectId: string | null;
+  openProject: (projectId: string) => void;
+  clearOpenProject: () => void;
+  startProject: (projectId: string) => void;
+  saveProjectWorkspace: (projectId: string, files: Record<string, string>, activePath: string) => void;
+  toggleProjectStep: (projectId: string, stepId: string) => void;
+  toggleProjectRequirement: (projectId: string, requirement: string) => void;
+  submitProject: (projectId: string) => void;
+  toggleProjectBookmark: (projectId: string) => void;
+  createUserProject: (input: {
+    title: string;
+    description: string;
+    technology: ProjectTech;
+    difficulty: ProjectDifficulty;
+  }) => string | null;
+  createCatalogProject: (project: ProjectCatalogItem) => void;
+  updateCatalogProject: (projectId: string, updates: Partial<ProjectCatalogItem>) => void;
+  deleteCatalogProject: (projectId: string) => void;
   // Challenges & Arena
   joinChallenge: (challengeId: string) => void;
   recordMcqReward: (xpEarned: number, coinsEarned: number, correctCount: number, total: number) => void;
@@ -227,6 +265,15 @@ const CodeVerseContext = createContext<CodeVerseContextValue | null>(null);
 
 export const CodeVerseProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [state, setState] = useState<PersistedState>(() => loadState());
+
+  // Persist all workspace state (including project progress and bookmarks).
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    } catch {
+      // Ignore quota or privacy-mode storage errors so the app stays usable.
+    }
+  }, [state]);
   const [activeView, setActiveView] = useState<ViewId>(() => {
     const path = window.location.pathname.replace(/^\/+/, '').replace(/\/$/, '');
     const map: Record<string, ViewId> = {
@@ -259,6 +306,7 @@ export const CodeVerseProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
   const [mentorPrefill, setMentorPrefill] = useState('');
   const [openLearningPathId, setOpenLearningPathId] = useState<string | null>(null);
+  const [openProjectId, setOpenProjectId] = useState<string | null>(null);
 
   useEffect(() => {
     const handler = () => {
@@ -580,6 +628,358 @@ export const CodeVerseProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       pushToast('Workspace updated', 'Progress synced to your engineering profile.', 'success');
     },
     [pushToast]
+  );
+
+  // --- Projects ecosystem -------------------------------------------------
+
+  const openProject = useCallback((projectId: string) => {
+    setOpenProjectId(projectId);
+    setActiveView('projects');
+    setMobileMenuOpen(false);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, []);
+
+  const clearOpenProject = useCallback(() => {
+    setOpenProjectId(null);
+  }, []);
+
+  const startProject = useCallback(
+    (projectId: string) => {
+      let created = false;
+      setState((prev) => {
+        const project = prev.projectCatalog.find((p) => p.id === projectId);
+        if (!project) return prev;
+        const existing = prev.projectProgress[projectId];
+        if (existing) {
+          return {
+            ...prev,
+            projectProgress: {
+              ...prev.projectProgress,
+              [projectId]: { ...existing, updatedAt: new Date().toISOString() },
+            },
+          };
+        }
+        created = true;
+        const files = { ...project.starterFiles };
+        const firstPath = Object.keys(files)[0] ?? null;
+        const now = new Date().toISOString();
+        return {
+          ...prev,
+          projectProgress: {
+            ...prev.projectProgress,
+            [projectId]: {
+              status: 'in-progress' as ProjectProgressStatus,
+              completedSteps: [],
+              completedRequirements: [],
+              files,
+              activePath: firstPath,
+              startedAt: now,
+              updatedAt: now,
+            },
+          },
+        };
+      });
+      if (created) pushToast('Project started', 'Your workspace is ready. Open the IDE to begin.', 'success');
+    },
+    [pushToast]
+  );
+
+  const saveProjectWorkspace = useCallback(
+    (projectId: string, files: Record<string, string>, activePath: string) => {
+      setState((prev) => {
+        const existing = prev.projectProgress[projectId];
+        if (!existing) return prev;
+        const unchanged =
+          existing.activePath === activePath &&
+          Object.keys(existing.files).length === Object.keys(files).length &&
+          Object.entries(files).every(([k, v]) => existing.files[k] === v);
+        if (unchanged) return prev;
+        return {
+          ...prev,
+          projectProgress: {
+            ...prev.projectProgress,
+            [projectId]: { ...existing, files, activePath, updatedAt: new Date().toISOString() },
+          },
+        };
+      });
+    },
+    []
+  );
+
+  const toggleProjectStep = useCallback(
+    (projectId: string, stepId: string) => {
+      let message: { title: string; desc: string; tone: 'success' | 'gold' } | null = null;
+      setState((prev) => {
+        const project = prev.projectCatalog.find((p) => p.id === projectId);
+        const existing = prev.projectProgress[projectId];
+        if (!project || !existing) return prev;
+        const has = existing.completedSteps.includes(stepId);
+        const completedSteps = has
+          ? existing.completedSteps.filter((s) => s !== stepId)
+          : [...existing.completedSteps, stepId];
+        const allDone = project.steps.length > 0 && project.steps.every((s) => completedSteps.includes(s.id));
+        let status: ProjectProgressStatus = existing.status;
+        let completedAt = existing.completedAt;
+        if (allDone && existing.status === 'in-progress') {
+          status = 'completed';
+          completedAt = new Date().toISOString();
+          message = {
+            title: 'Project completed!',
+            desc: 'All steps are done. Run the tests, then submit your project.',
+            tone: 'success',
+          };
+        } else if (!allDone && existing.status === 'completed') {
+          status = 'in-progress';
+          completedAt = undefined;
+        }
+        const now = new Date().toISOString();
+        return {
+          ...prev,
+          projectProgress: {
+            ...prev.projectProgress,
+            [projectId]: { ...existing, completedSteps, status, completedAt, updatedAt: now },
+          },
+        };
+      });
+      if (message) {
+        const msg = message as { title: string; desc: string; tone: 'success' | 'gold' };
+        pushToast(msg.title, msg.desc, msg.tone);
+      }
+    },
+    [pushToast]
+  );
+
+  const toggleProjectRequirement = useCallback((projectId: string, requirement: string) => {
+    setState((prev) => {
+      const existing = prev.projectProgress[projectId];
+      if (!existing) return prev;
+      const has = existing.completedRequirements.includes(requirement);
+      return {
+        ...prev,
+        projectProgress: {
+          ...prev.projectProgress,
+          [projectId]: {
+            ...existing,
+            completedRequirements: has
+              ? existing.completedRequirements.filter((r) => r !== requirement)
+              : [...existing.completedRequirements, requirement],
+            updatedAt: new Date().toISOString(),
+          },
+        },
+      };
+    });
+  }, []);
+
+  const toggleProjectBookmark = useCallback(
+    (projectId: string) => {
+      const isSaved = state.projectBookmarks.includes(projectId);
+      setState((prev) => ({
+        ...prev,
+        projectBookmarks: prev.projectBookmarks.includes(projectId)
+          ? prev.projectBookmarks.filter((id) => id !== projectId)
+          : [...prev.projectBookmarks, projectId],
+      }));
+      pushToast(
+        isSaved ? 'Removed from saved projects' : 'Project saved',
+        isSaved ? undefined : 'Find it in My Projects → Saved Projects.',
+        'gold'
+      );
+    },
+    [state.projectBookmarks, pushToast]
+  );
+
+  const createUserProject = useCallback(
+    (input: {
+      title: string;
+      description: string;
+      technology: ProjectTech;
+      difficulty: ProjectDifficulty;
+    }): string | null => {
+      const title = input.title.trim();
+      if (!title) return null;
+      const id = `user-proj-${Date.now()}`;
+      const tech = input.technology;
+      let starterFiles: Record<string, string> = {};
+      let mainFile = 'index.html';
+      let category = 'Web Development';
+      let testPattern = 'script';
+      if (tech === 'HTML & CSS') {
+        starterFiles = {
+          'index.html': `<!DOCTYPE html>\n<html lang="en">\n<head>\n  <meta charset="UTF-8" />\n  <meta name="viewport" content="width=device-width, initial-scale=1.0" />\n  <title>${title}</title>\n  <link rel="stylesheet" href="styles.css" />\n</head>\n<body>\n  <!-- TODO: build ${title} -->\n  <main id="app">Starter</main>\n</body>\n</html>\n`,
+          'styles.css': `/* TODO: style ${title} */\nbody {\n  margin: 0;\n  font-family: system-ui, sans-serif;\n  background: #1f1a17;\n  color: #f8fafc;\n}\n`,
+        };
+        mainFile = 'index.html';
+        testPattern = '<main';
+      } else if (tech === 'Tailwind CSS') {
+        starterFiles = {
+          'index.html': `<!DOCTYPE html>\n<html lang="en">\n<head>\n  <meta charset="UTF-8" />\n  <meta name="viewport" content="width=device-width, initial-scale=1.0" />\n  <title>${title}</title>\n  <script src="https://cdn.tailwindcss.com"></script>\n</head>\n<body class="bg-slate-950 text-slate-100">\n  <main id="app" class="p-8">Starter</main>\n</body>\n</html>\n`,
+        };
+        mainFile = 'index.html';
+        testPattern = 'tailwindcss';
+      } else if (tech === 'Python' || tech === 'AI & Automation') {
+        category = tech === 'AI & Automation' ? 'AI & Automation' : 'Python';
+        starterFiles = {
+          'main.py': `"""${title}."""\n\n\ndef main():\n    # TODO: implement ${title}\n    print("${title} starter ready")\n\n\nif __name__ == "__main__":\n    main()\n`,
+        };
+        mainFile = 'main.py';
+        testPattern = 'def ';
+      } else if (tech === 'C') {
+        category = 'Systems Programming';
+        starterFiles = {
+          'main.c': `#include <stdio.h>\n\nint main(void) {\n    /* TODO: implement ${title} */\n    printf("${title} starter ready\\n");\n    return 0;\n}\n`,
+        };
+        mainFile = 'main.c';
+        testPattern = 'int main';
+      } else {
+        category = tech === 'Full Stack' ? 'Full Stack' : 'Web Development';
+        starterFiles = {
+          'index.html': `<!DOCTYPE html>\n<html lang="en">\n<head>\n  <meta charset="UTF-8" />\n  <meta name="viewport" content="width=device-width, initial-scale=1.0" />\n  <title>${title}</title>\n  <link rel="stylesheet" href="styles.css" />\n</head>\n<body>\n  <main id="app">Starter</main>\n  <script src="app.js"></script>\n</body>\n</html>\n`,
+          'styles.css': `/* TODO: style ${title} */\nbody {\n  margin: 0;\n  font-family: system-ui, sans-serif;\n  background: #1f1a17;\n  color: #f8fafc;\n}\n`,
+          'app.js': `// TODO: implement ${title}\nconsole.log('${title} starter ready');\n`,
+        };
+        mainFile = 'app.js';
+        testPattern = 'console';
+      }
+      const mainEntry = Object.keys(starterFiles)[0] ?? 'index.html';
+      const project: ProjectCatalogItem = {
+        id,
+        title,
+        description: input.description.trim() || `A custom ${tech} project built in CodeVerse.`,
+        thumbnail: '',
+        technologies: [tech],
+        difficulty: input.difficulty,
+        duration: 'Self-paced',
+        category,
+        learningObjectives: [
+          `Plan and build a complete ${tech} project.`,
+          'Break the work into clear, testable steps.',
+        ],
+        features: ['Core functionality', 'Clean project structure'],
+        requirements: [
+          `Use ${tech} for the main implementation.`,
+          `Complete and test ${mainFile}.`,
+          'Submit the finished workspace.',
+        ],
+        steps: [
+          {
+            id: 'step-plan',
+            title: 'Plan the project',
+            description: 'Write down the core features and files you need.',
+            instructions: ['List the main features.', 'Decide which files hold each feature.'],
+          },
+          {
+            id: 'step-build',
+            title: 'Build the core logic',
+            description: `Implement the main behaviour in ${mainFile}.`,
+            instructions: [`Open ${mainFile}.`, 'Replace the starter TODO with your implementation.'],
+          },
+          {
+            id: 'step-test',
+            title: 'Test and finish',
+            description: 'Run the project tests and fix any failing checks.',
+            instructions: ['Open the Tests tab and run the checks.', 'Fix failures, then submit the project.'],
+          },
+        ],
+        starterFiles,
+        testCases: [
+          {
+            id: 'custom-t1',
+            label: `${mainFile} is implemented`,
+            kind: 'contains',
+            file: mainFile,
+            pattern: testPattern,
+          },
+          {
+            id: 'custom-t2',
+            label: `${mainEntry} exists and has content`,
+            kind: 'non-empty',
+            file: mainEntry,
+          },
+        ],
+        featured: false,
+        published: true,
+        createdAt: new Date().toISOString(),
+        trendScore: 40,
+        userCreated: true,
+      };
+      const files = { ...project.starterFiles };
+      const now = new Date().toISOString();
+      setState((prev) => ({
+        ...prev,
+        projectCatalog: [project, ...prev.projectCatalog],
+        projectProgress: {
+          ...prev.projectProgress,
+          [project.id]: {
+            status: 'in-progress' as ProjectProgressStatus,
+            completedSteps: [],
+            completedRequirements: [],
+            files,
+            activePath: Object.keys(files)[0] ?? null,
+            startedAt: now,
+            updatedAt: now,
+          },
+        },
+      }));
+      pushToast('Project created', `${title} is ready in your workspace.`, 'success');
+      return id;
+    },
+    [pushToast]
+  );
+
+  const createCatalogProject = useCallback(
+    (project: ProjectCatalogItem) => {
+      if (state.user.role !== 'admin') {
+        pushToast('Admin access required', 'Only administrators can create catalog projects.', 'error');
+        return;
+      }
+      setState((prev) => ({
+        ...prev,
+        projectCatalog: project.featured
+          ? [project, ...prev.projectCatalog.map((p) => ({ ...p, featured: false }))]
+          : [project, ...prev.projectCatalog],
+      }));
+      pushToast('Project created', `${project.title} added to the catalog.`, 'success');
+    },
+    [state.user.role, pushToast]
+  );
+
+  const updateCatalogProject = useCallback(
+    (projectId: string, updates: Partial<ProjectCatalogItem>) => {
+      if (state.user.role !== 'admin') {
+        pushToast('Admin access required', 'Only administrators can edit catalog projects.', 'error');
+        return;
+      }
+      setState((prev) => {
+        const nextCatalog = prev.projectCatalog.map((p) => {
+          if (p.id === projectId) return { ...p, ...updates };
+          return updates.featured ? { ...p, featured: false } : p;
+        });
+        return { ...prev, projectCatalog: nextCatalog };
+      });
+      pushToast('Project updated', 'Catalog changes saved.', 'success');
+    },
+    [state.user.role, pushToast]
+  );
+
+  const deleteCatalogProject = useCallback(
+    (projectId: string) => {
+      if (state.user.role !== 'admin') {
+        pushToast('Admin access required', 'Only administrators can delete catalog projects.', 'error');
+        return;
+      }
+      setState((prev) => {
+        const nextProgress = { ...prev.projectProgress };
+        delete nextProgress[projectId];
+        return {
+          ...prev,
+          projectCatalog: prev.projectCatalog.filter((p) => p.id !== projectId),
+          projectProgress: nextProgress,
+          projectBookmarks: prev.projectBookmarks.filter((id) => id !== projectId),
+        };
+      });
+      pushToast('Project deleted', 'The project and local progress were removed.', 'gold');
+    },
+    [state.user.role, pushToast]
   );
 
   const joinChallenge = useCallback(
@@ -984,6 +1384,62 @@ export const CodeVerseProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     return { next, unlockedTitles };
   };
 
+  const submitProject = useCallback(
+    (projectId: string) => {
+      let result: { ok: boolean; title: string; desc: string } | null = null;
+      setState((prev) => {
+        const project = prev.projectCatalog.find((p) => p.id === projectId);
+        const existing = prev.projectProgress[projectId];
+        if (!project || !existing) {
+          result = { ok: false, title: 'Project not started', desc: 'Start the project before submitting.', };
+          return prev;
+        }
+        if (existing.status === 'submitted') {
+          result = { ok: false, title: 'Already submitted', desc: 'This project has already been submitted.' };
+          return prev;
+        }
+        const allStepsDone =
+          project.steps.length > 0 && project.steps.every((s) => existing.completedSteps.includes(s.id));
+        if (!allStepsDone) {
+          result = { ok: false, title: 'Steps still remaining', desc: 'Mark every project step complete before submitting.' };
+          return prev;
+        }
+        const rewards =
+          project.difficulty === 'Beginner'
+            ? { xp: 200, coins: 80 }
+            : project.difficulty === 'Intermediate'
+              ? { xp: 300, coins: 120 }
+              : { xp: 450, coins: 180 };
+        const now = new Date().toISOString();
+        const submitted: PersistedState = {
+          ...prev,
+          projectProgress: {
+            ...prev.projectProgress,
+            [projectId]: {
+              ...existing,
+              status: 'submitted',
+              completedAt: existing.completedAt ?? now,
+              submittedAt: now,
+              updatedAt: now,
+            },
+          },
+        };
+        const rewarded = applyRewards(submitted, rewards.xp, rewards.coins, `Project submitted: ${project.title}`);
+        result = {
+          ok: true,
+          title: 'Project submitted!',
+          desc: `Earned +${rewards.xp} XP and +${rewards.coins} Code Coins.`,
+        };
+        return rewarded.next;
+      });
+      if (result) {
+        const r = result as { ok: boolean; title: string; desc: string };
+        pushToast(r.title, r.desc, r.ok ? 'success' : 'error');
+      }
+    },
+    [pushToast]
+  );
+
   const openLearningPath = useCallback((pathId: string) => {
     setOpenLearningPathId(pathId);
     setActiveView('learning-paths');
@@ -1235,6 +1691,19 @@ export const CodeVerseProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     askMentorAbout,
     createProject,
     advanceProject,
+    openProjectId,
+    openProject,
+    clearOpenProject,
+    startProject,
+    saveProjectWorkspace,
+    toggleProjectStep,
+    toggleProjectRequirement,
+    submitProject,
+    toggleProjectBookmark,
+    createUserProject,
+    createCatalogProject,
+    updateCatalogProject,
+    deleteCatalogProject,
     joinChallenge,
     recordMcqReward,
     sendThreadMessage,

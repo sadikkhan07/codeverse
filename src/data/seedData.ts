@@ -140,6 +140,7 @@ export const INITIAL_USER: UserProfile = {
     arenaRating: 1840,
     accuracyPct: 89.4,
     topicsMastered: 14,
+    role: "admin",
 };
 
 export const WEEKLY_ACTIVITY = [

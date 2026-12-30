@@ -28,13 +28,14 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
         notifications,
         markAllNotificationsRead,
         problems,
-        projects,
+        projectCatalog,
         challenges,
         catalogCourses,
         learningPaths,
         externalCourses,
         openProblem,
         openLearningPath,
+        openProject,
     } = useCodeVerse();
 
     const [collapsedGroups, setCollapsedGroups] = useState<Set<string>>(() => new Set());
@@ -140,15 +141,22 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
                 },
             }));
 
-        const projectHits: SearchResult[] = projects
-            .filter((p) => p.title.toLowerCase().includes(q) || p.stack.toLowerCase().includes(q))
+        const projectHits: SearchResult[] = projectCatalog
+            .filter(
+                (p) =>
+                    p.published &&
+                    (p.title.toLowerCase().includes(q) ||
+                        p.description.toLowerCase().includes(q) ||
+                        p.category.toLowerCase().includes(q) ||
+                        p.technologies.some((t) => t.toLowerCase().includes(q)))
+            )
             .map((p) => ({
                 id: `proj-${p.id}`,
                 label: p.title,
-                meta: `Project · ${p.stack}`,
+                meta: `Project · ${p.technologies.join(" · ")}`,
                 icon: "folder-git-2",
                 action: () => {
-                    navigate("projects");
+                    openProject(p.id);
                     setSearchQuery("");
                     setSearchFocused(false);
                 },
@@ -270,12 +278,13 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
         searchQuery,
         problems,
         challenges,
-        projects,
+        projectCatalog,
         catalogCourses,
         learningPaths,
         externalCourses,
         navigate,
         openProblem,
+        openProject,
     ]);
 
     const currentMeta = VIEW_META[activeView];
@@ -390,13 +399,6 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
                                         </button>
                                     )}
 
-<<<<<<< Updated upstream
-        {/* Main Viewport */}
-        <main className="flex-1 w-full p-4 lg:p-7 pb-12">{children}</main>
-      </div>
-    </div>
-  );
-=======
                                     <div className="group-panel" data-collapsed={isCollapsed ? "true" : "false"}>
                                         <div className="flex flex-col gap-1 pt-0.5">
                                             {group.items.map((item) => {
@@ -734,5 +736,4 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
             </div>
         </div>
     );
->>>>>>> Stashed changes
 };
