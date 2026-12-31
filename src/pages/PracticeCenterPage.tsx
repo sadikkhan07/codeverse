@@ -360,6 +360,39 @@ export const PracticeCenterPage: React.FC = () => {
                                     <Icon name="play" className="w-3 h-3 text-text-on-gold" strokeWidth={2} /> Run
                                 </button>
                                 <button
+                                    onClick={() => {
+                                        const isDebug = isPractice;
+                                        ctx.launchMentor({
+                                            prompt: isDebug
+                                                ? `Debug my current ${selectedLang?.name ?? ""} code. Find each error, explain why it happens, and show the corrected code.`
+                                                : `Review my current ${selectedLang?.name ?? ""} code for bugs, edge cases, performance and security, then show the improved version.`,
+                                            mode: isDebug ? "debug" : "review",
+                                            action: isDebug ? "debug" : "review",
+                                            autoSend: true,
+                                            context: {
+                                                kind: isDebug ? "debug" : "review",
+                                                ide: {
+                                                    problemId: problem?.id ?? `practice-${selectedLang?.key ?? "code"}`,
+                                                    title: problem?.title ?? `${selectedLang?.name ?? "Practice"} IDE`,
+                                                    fileName: problem?.fileName ?? `main.${selectedLang?.key ?? "js"}`,
+                                                    stack: selectedLang?.name ?? problem?.stack ?? "",
+                                                    code,
+                                                    output: output || undefined,
+                                                    testResults: problem?.defaultTests?.map((t: any) => ({
+                                                        name: t.name,
+                                                        status: t.status,
+                                                        detail: t.detail,
+                                                    })),
+                                                },
+                                            },
+                                        });
+                                    }}
+                                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-ss-charcoal text-text-primary border border-outline text-xs font-semibold transition-colors hover:bg-ss-slate whitespace-nowrap"
+                                >
+                                    <Icon name="sparkles" className="w-3 h-3 text-accent-amber" strokeWidth={2} />{" "}
+                                    {isPractice ? "Debug with AI" : "Review with AI"}
+                                </button>
+                                <button
                                     onClick={handleReset}
                                     className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-ss-charcoal text-text-primary border border-outline text-xs font-semibold transition-colors hover:bg-ss-slate whitespace-nowrap"
                                 >

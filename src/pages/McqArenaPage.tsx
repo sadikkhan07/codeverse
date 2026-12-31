@@ -4,7 +4,7 @@ import { useCodeVerse } from '../context/CodeVerseContext';
 import { MCQ_QUESTIONS } from '../data/seedData';
 
 export const McqArenaPage: React.FC = () => {
-  const { user, recordMcqReward, navigate } = useCodeVerse();
+  const { user, recordMcqReward, navigate, launchMentor } = useCodeVerse();
   const [index, setIndex] = useState(0);
   const [selectedKey, setSelectedKey] = useState<'A' | 'B' | 'C' | 'D' | null>(null);
   const [locked, setLocked] = useState(false);
@@ -190,6 +190,39 @@ export const McqArenaPage: React.FC = () => {
                 : `Not quite — Answer is ${current.correctKey}`}
             </p>
             <p className="text-text-secondary leading-relaxed">{current.explanation}</p>
+            <button
+              type="button"
+              onClick={() => {
+                if (!selectedKey) return;
+                const isCorrect = selectedKey === current.correctKey;
+                launchMentor({
+                  prompt: isCorrect
+                    ? `Explain why my answer (${selectedKey}) is correct for this question and reinforce the key idea.`
+                    : `Explain why my answer (${selectedKey}) is incorrect for this question. Walk through why the correct answer (${current.correctKey}) is right.`,
+                  mode: 'general',
+                  action: 'mcq',
+                  autoSend: true,
+                  context: {
+                    kind: 'mcq',
+                    mcq: {
+                      questionId: current.id,
+                      topic: current.topic,
+                      code: current.code,
+                      prompt: current.prompt,
+                      options: current.options,
+                      selectedKey,
+                      correctKey: current.correctKey,
+                      explanation: current.explanation,
+                      isCorrect,
+                    },
+                  },
+                });
+              }}
+              className="mt-3 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-amber-400/40 bg-amber-500/10 text-primary font-label text-xs font-semibold cursor-pointer hover:bg-ss-charcoal/60"
+            >
+              <Icon name="sparkles" className="w-3.5 h-3.5" />
+              {selectedKey === current.correctKey ? 'Explain with AI' : 'Explain my incorrect answer'}
+            </button>
           </div>
         )}
 

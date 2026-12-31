@@ -10,7 +10,6 @@ import {
     INITIAL_LEADERBOARD,
     INITIAL_LEARNING_PATHS,
     INITIAL_LEDGER,
-    INITIAL_MENTOR_MESSAGES,
     INITIAL_NOTIFICATIONS,
     INITIAL_PARTIES,
     INITIAL_PROJECTS,
@@ -36,7 +35,14 @@ import {
     LearningPath,
     LearningPathProgress,
     LedgerEntry,
+    MentorConversation,
+    MentorFileChange,
+    MentorFileProposal,
+    MentorLaunch,
     MentorMessage,
+    MentorMode,
+    MentorProjectContext,
+    MentorRequestContext,
     NotificationItem,
     PartySquad,
     ProjectWorkspace,
@@ -77,7 +83,9 @@ interface PersistedState {
     learningPaths: LearningPath[];
     learningPathProgress: Record<string, LearningPathProgress>;
     externalCourses: ExternalCourse[];
-    mentorMessages: MentorMessage[];
+    mentorConversations: MentorConversation[];
+    activeMentorConversationId: string | null;
+    mentorFileChanges: MentorFileChange[];
     goals: GoalItem[];
     threads: ChatThread[];
     parties: PartySquad[];
@@ -112,7 +120,9 @@ function getDefaultState(): PersistedState {
         learningPaths: INITIAL_LEARNING_PATHS,
         learningPathProgress: {},
         externalCourses: INITIAL_EXTERNAL_COURSES,
-        mentorMessages: INITIAL_MENTOR_MESSAGES,
+        mentorConversations: [],
+        activeMentorConversationId: null,
+        mentorFileChanges: [],
         goals: INITIAL_GOALS,
         threads: INITIAL_THREADS,
         parties: INITIAL_PARTIES,
@@ -128,6 +138,38 @@ function getDefaultState(): PersistedState {
         projectProgress: {},
         projectBookmarks: [],
     };
+}
+
+function sanitizeMentorConversations(raw: unknown): MentorConversation[] {
+    if (!Array.isArray(raw)) return [];
+    const out: MentorConversation[] = [];
+    for (const item of raw) {
+        if (!item || typeof item !== "object") continue;
+        const c = item as Partial<MentorConversation>;
+        if (typeof c.id !== "string" || !c.id) continue;
+        const messages: MentorMessage[] = Array.isArray(c.messages)
+            ? c.messages
+                  .filter(
+                      (m): m is MentorMessage =>
+                          Boolean(m) &&
+                          typeof m.id === "string" &&
+                          (m.role === "user" || m.role === "assistant") &&
+                          typeof m.text === "string",
+                  )
+                  .map((m) => ({ ...m, status: m.status ?? "complete" }))
+            : [];
+        out.push({
+            id: c.id,
+            title: typeof c.title === "string" && c.title.trim() ? c.title : "Untitled conversation",
+            mode: (c.mode ?? "general") as MentorMode,
+            createdAt: typeof c.createdAt === "string" ? c.createdAt : new Date().toISOString(),
+            updatedAt: typeof c.updatedAt === "string" ? c.updatedAt : new Date().toISOString(),
+            messages,
+            context: c.context,
+            projectContext: c.projectContext,
+        });
+    }
+    return out;
 }
 
 function loadState(): PersistedState {
@@ -180,6 +222,14 @@ function loadState(): PersistedState {
             projectProgress:
                 parsed.projectProgress && typeof parsed.projectProgress === "object" ? parsed.projectProgress : {},
             projectBookmarks: Array.isArray(parsed.projectBookmarks) ? parsed.projectBookmarks : [],
+            mentorConversations: sanitizeMentorConversations(parsed.mentorConversations),
+            activeMentorConversationId:
+                typeof parsed.activeMentorConversationId === "string" &&
+                Array.isArray(parsed.mentorConversations) &&
+                parsed.mentorConversations.some((c) => c && c.id === parsed.activeMentorConversationId)
+                    ? parsed.activeMentorConversationId
+                    : null,
+            mentorFileChanges: Array.isArray(parsed.mentorFileChanges) ? parsed.mentorFileChanges : [],
         };
     } catch {
         return getDefaultState();
@@ -224,11 +274,43 @@ interface CodeVerseContextValue extends PersistedState {
         url: string,
         notes: string,
     ) => void;
-    appendMentorMessage: (msg: MentorMessage) => void;
-    clearMentorMessages: () => void;
+    // AI Mentor conversations
+    mentorConversations: MentorConversation[];
+    activeMentorConversationId: string | null;
+    mentorFileChanges: MentorFileChange[];
+    createMentorConversation: (input?: {
+        title?: string;
+        mode?: MentorMode;
+        context?: MentorRequestContext;
+        projectContext?: MentorProjectContext;
+    }) => string;
+    setActiveMentorConversation: (conversationId: string | null) => void;
+    renameMentorConversation: (conversationId: string, title: string) => void;
+    deleteMentorConversation: (conversationId: string) => void;
+    addMentorMessage: (conversationId: string, msg: MentorMessage) => void;
+    updateMentorMessage: (conversationId: string, messageId: string, updates: Partial<MentorMessage>) => void;
+    deleteMentorMessage: (conversationId: string, messageId: string) => void;
+    setMentorConversationProjectContext: (
+        conversationId: string,
+        projectContext: MentorProjectContext | undefined,
+    ) => void;
+    setMentorConversationContext: (
+        conversationId: string,
+        context: MentorRequestContext | undefined,
+    ) => void;
+    setMentorConversationMode: (conversationId: string, mode: MentorMode) => void;
+    applyMentorFileChanges: (
+        conversationId: string,
+        projectId: string,
+        proposals: MentorFileProposal[],
+    ) => string | null;
+    rollbackMentorFileChange: (changeId: string) => boolean;
     mentorPrefill: string;
     setMentorPrefill: (prompt: string) => void;
     askMentorAbout: (prompt: string) => void;
+    mentorLaunch: MentorLaunch | null;
+    launchMentor: (launch: Omit<MentorLaunch, "id">) => void;
+    clearMentorLaunch: () => void;
     // Projects (legacy workspaces)
     createProject: (title: string, stack: string, description: string) => void;
     advanceProject: (projectId: string) => void;
@@ -308,7 +390,7 @@ export const CodeVerseProvider: React.FC<{ children: React.ReactNode }> = ({ chi
             "ai-mentor": "ai-mentor",
             messages: "messages",
             parties: "parties",
-            "voice-room": "voice-room",
+            community: "community",
             "code-coins": "code-coins",
             store: "store",
             achievements: "achievements",
@@ -322,6 +404,7 @@ export const CodeVerseProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
     const [toasts, setToasts] = useState<ToastMessage[]>([]);
     const [mentorPrefill, setMentorPrefill] = useState("");
+    const [mentorLaunch, setMentorLaunch] = useState<MentorLaunch | null>(null);
     const [openLearningPathId, setOpenLearningPathId] = useState<string | null>(null);
     const [openProjectId, setOpenProjectId] = useState<string | null>(null);
 
@@ -343,7 +426,7 @@ export const CodeVerseProvider: React.FC<{ children: React.ReactNode }> = ({ chi
                 "ai-mentor": "ai-mentor",
                 messages: "messages",
                 parties: "parties",
-                "voice-room": "voice-room",
+                community: "community",
                 "code-coins": "code-coins",
                 store: "store",
                 achievements: "achievements",
@@ -1093,7 +1176,7 @@ export const CodeVerseProvider: React.FC<{ children: React.ReactNode }> = ({ chi
             const target = state.parties.find((p) => p.id === partyId);
             if (!target) return;
             if (target.joined) {
-                setActiveView("voice-room");
+                setActiveView("parties");
                 return;
             }
             setState((prev) => ({
@@ -1670,20 +1753,267 @@ export const CodeVerseProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         [pushToast],
     );
 
-    const appendMentorMessage = useCallback((msg: MentorMessage) => {
-        setState((prev) => ({ ...prev, mentorMessages: [...prev.mentorMessages, msg] }));
+    const createMentorConversation = useCallback(
+        (input?: {
+            title?: string;
+            mode?: MentorMode;
+            context?: MentorRequestContext;
+            projectContext?: MentorProjectContext;
+        }) => {
+            const id = `conv-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+            const now = new Date().toISOString();
+            const conversation: MentorConversation = {
+                id,
+                title: input?.title?.trim() || "New conversation",
+                mode: input?.mode ?? "general",
+                createdAt: now,
+                updatedAt: now,
+                messages: [],
+                context: input?.context,
+                projectContext: input?.projectContext,
+            };
+            setState((prev) => ({
+                ...prev,
+                mentorConversations: [conversation, ...prev.mentorConversations],
+                activeMentorConversationId: id,
+            }));
+            return id;
+        },
+        [],
+    );
+
+    const setActiveMentorConversation = useCallback((conversationId: string | null) => {
+        setState((prev) => ({
+            ...prev,
+            activeMentorConversationId: conversationId,
+        }));
     }, []);
 
-    const clearMentorMessages = useCallback(() => {
-        setState((prev) => ({ ...prev, mentorMessages: INITIAL_MENTOR_MESSAGES }));
+    const renameMentorConversation = useCallback((conversationId: string, title: string) => {
+        const clean = title.trim();
+        if (!clean) return;
+        setState((prev) => ({
+            ...prev,
+            mentorConversations: prev.mentorConversations.map((c) =>
+                c.id === conversationId ? { ...c, title: clean, updatedAt: new Date().toISOString() } : c,
+            ),
+        }));
     }, []);
+
+    const deleteMentorConversation = useCallback((conversationId: string) => {
+        setState((prev) => {
+            const remaining = prev.mentorConversations.filter((c) => c.id !== conversationId);
+            const nextActive =
+                prev.activeMentorConversationId === conversationId
+                    ? (remaining[0]?.id ?? null)
+                    : prev.activeMentorConversationId;
+            return {
+                ...prev,
+                mentorConversations: remaining,
+                activeMentorConversationId: nextActive,
+            };
+        });
+    }, []);
+
+    const addMentorMessage = useCallback((conversationId: string, msg: MentorMessage) => {
+        setState((prev) => ({
+            ...prev,
+            mentorConversations: prev.mentorConversations.map((c) => {
+                if (c.id !== conversationId) return c;
+                const firstUser = msg.role === "user" && !c.messages.some((m) => m.role === "user");
+                const autoTitle =
+                    firstUser && c.title === "New conversation"
+                        ? msg.text.replace(/\s+/g, " ").trim().slice(0, 52) || c.title
+                        : c.title;
+                return {
+                    ...c,
+                    title: autoTitle,
+                    messages: [...c.messages, msg],
+                    updatedAt: new Date().toISOString(),
+                };
+            }),
+        }));
+    }, []);
+
+    const updateMentorMessage = useCallback(
+        (conversationId: string, messageId: string, updates: Partial<MentorMessage>) => {
+            setState((prev) => ({
+                ...prev,
+                mentorConversations: prev.mentorConversations.map((c) =>
+                    c.id !== conversationId
+                        ? c
+                        : {
+                              ...c,
+                              messages: c.messages.map((m) =>
+                                  m.id === messageId ? { ...m, ...updates } : m,
+                              ),
+                              updatedAt: new Date().toISOString(),
+                          },
+                ),
+            }));
+        },
+        [],
+    );
+
+    const deleteMentorMessage = useCallback((conversationId: string, messageId: string) => {
+        setState((prev) => ({
+            ...prev,
+            mentorConversations: prev.mentorConversations.map((c) =>
+                c.id !== conversationId
+                    ? c
+                    : {
+                          ...c,
+                          messages: c.messages.filter((m) => m.id !== messageId),
+                          updatedAt: new Date().toISOString(),
+                      },
+            ),
+        }));
+    }, []);
+
+    const setMentorConversationProjectContext = useCallback(
+        (conversationId: string, projectContext: MentorProjectContext | undefined) => {
+            setState((prev) => ({
+                ...prev,
+                mentorConversations: prev.mentorConversations.map((c) =>
+                    c.id === conversationId ? { ...c, projectContext, updatedAt: new Date().toISOString() } : c,
+                ),
+            }));
+        },
+        [],
+    );
+
+    const setMentorConversationContext = useCallback(
+        (conversationId: string, context: MentorRequestContext | undefined) => {
+            setState((prev) => ({
+                ...prev,
+                mentorConversations: prev.mentorConversations.map((c) =>
+                    c.id === conversationId ? { ...c, context, updatedAt: new Date().toISOString() } : c,
+                ),
+            }));
+        },
+        [],
+    );
+
+    const setMentorConversationMode = useCallback(
+        (conversationId: string, mode: MentorMode) => {
+            setState((prev) => ({
+                ...prev,
+                mentorConversations: prev.mentorConversations.map((c) =>
+                    c.id === conversationId ? { ...c, mode, updatedAt: new Date().toISOString() } : c,
+                ),
+            }));
+        },
+        [],
+    );
+
+    const applyMentorFileChanges = useCallback(
+        (conversationId: string, projectId: string, proposals: MentorFileProposal[]): string | null => {
+            const project = state.projectCatalog.find((p) => p.id === projectId);
+            if (!project || proposals.length === 0) return null;
+            const existing = state.projectProgress[projectId];
+            const baseFiles = existing?.files ?? project.starterFiles;
+            const changes = proposals.map((p) => ({
+                path: p.path,
+                before: Object.prototype.hasOwnProperty.call(baseFiles, p.path) ? baseFiles[p.path] : null,
+                after: p.content,
+            }));
+            const record: MentorFileChange = {
+                id: `chg-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+                conversationId,
+                projectId,
+                projectTitle: project.title,
+                createdAt: new Date().toISOString(),
+                changes,
+            };
+            setState((prev) => {
+                if (!prev.projectCatalog.some((p) => p.id === projectId)) return prev;
+                const progress = prev.projectProgress[projectId];
+                const files = { ...(progress?.files ?? project.starterFiles) };
+                for (const change of changes) files[change.path] = change.after;
+                const now = new Date().toISOString();
+                const nextProgress: ProjectUserProgress = progress
+                    ? {
+                          ...progress,
+                          files,
+                          activePath: changes[0]?.path ?? progress.activePath,
+                          updatedAt: now,
+                      }
+                    : {
+                          status: "in-progress",
+                          completedSteps: [],
+                          completedRequirements: [],
+                          files,
+                          activePath: changes[0]?.path ?? null,
+                          startedAt: now,
+                          updatedAt: now,
+                      };
+                return {
+                    ...prev,
+                    projectProgress: { ...prev.projectProgress, [projectId]: nextProgress },
+                    mentorFileChanges: [record, ...prev.mentorFileChanges],
+                };
+            });
+            pushToast(
+                "Changes applied",
+                `${changes.length} file${changes.length === 1 ? "" : "s"} updated in ${project.title}.`,
+                "success",
+            );
+            return record.id;
+        },
+        [state.projectCatalog, state.projectProgress, pushToast],
+    );
+
+    const rollbackMentorFileChange = useCallback(
+        (changeId: string): boolean => {
+            const record = state.mentorFileChanges.find((c) => c.id === changeId);
+            if (!record || record.rolledBackAt) return false;
+            setState((prev) => {
+                const current = prev.mentorFileChanges.find((c) => c.id === changeId);
+                if (!current || current.rolledBackAt) return prev;
+                const progress = prev.projectProgress[current.projectId];
+                if (!progress) return prev;
+                const files = { ...progress.files };
+                for (const change of current.changes) {
+                    if (change.before === null) delete files[change.path];
+                    else files[change.path] = change.before;
+                }
+                return {
+                    ...prev,
+                    projectProgress: {
+                        ...prev.projectProgress,
+                        [current.projectId]: { ...progress, files, updatedAt: new Date().toISOString() },
+                    },
+                    mentorFileChanges: prev.mentorFileChanges.map((c) =>
+                        c.id === changeId ? { ...c, rolledBackAt: new Date().toISOString() } : c,
+                    ),
+                };
+            });
+            pushToast("Changes rolled back", `${record.projectTitle} was restored to the previous version.`, "gold");
+            return true;
+        },
+        [state.mentorFileChanges, pushToast],
+    );
 
     const askMentorAbout = useCallback((prompt: string) => {
+        setMentorLaunch(null);
         setMentorPrefill(prompt);
         setActiveView("ai-mentor");
         setMobileMenuOpen(false);
         window.scrollTo({ top: 0, behavior: "smooth" });
     }, []);
+
+    const launchMentor = useCallback((launch: Omit<MentorLaunch, "id">) => {
+        setMentorPrefill("");
+        setMentorLaunch({
+            ...launch,
+            id: `launch-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        });
+        setActiveView("ai-mentor");
+        setMobileMenuOpen(false);
+        window.scrollTo({ top: 0, behavior: "smooth" });
+    }, []);
+
+    const clearMentorLaunch = useCallback(() => setMentorLaunch(null), []);
 
     const value: CodeVerseContextValue = {
         ...state,
@@ -1714,11 +2044,24 @@ export const CodeVerseProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         cycleExternalCourseStatus,
         advanceExternalCourseLesson,
         addExternalCourse,
-        appendMentorMessage,
-        clearMentorMessages,
+        createMentorConversation,
+        setActiveMentorConversation,
+        renameMentorConversation,
+        deleteMentorConversation,
+        addMentorMessage,
+        updateMentorMessage,
+        deleteMentorMessage,
+        setMentorConversationProjectContext,
+        setMentorConversationContext,
+        setMentorConversationMode,
+        applyMentorFileChanges,
+        rollbackMentorFileChange,
         mentorPrefill,
         setMentorPrefill,
         askMentorAbout,
+        mentorLaunch,
+        launchMentor,
+        clearMentorLaunch,
         createProject,
         advanceProject,
         openProjectId,

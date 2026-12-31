@@ -287,7 +287,16 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
         openProject,
     ]);
 
-    const currentMeta = VIEW_META[activeView];
+    const currentMeta = VIEW_META[activeView] ?? {
+    section:
+        NAV_GROUPS.find((group) =>
+            group.items.some((item) => item.id === activeView)
+        )?.sectionTag ?? "CODEVERSE",
+    title:
+        NAV_GROUPS.flatMap((group) => group.items)
+            .find((item) => item.id === activeView)?.label
+        ?? "Dashboard",
+};
 
     const getBadgeValue = (badgeKey?: "challenges" | "messages") => {
         if (badgeKey === "messages") return unreadMessagesCount > 0 ? String(unreadMessagesCount) : null;
@@ -461,7 +470,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
                         className={`w-full rounded-xl bg-ss-charcoal/80 border hud-border p-2.5 flex items-center ${
                             compact ? "justify-center" : "gap-2.5"
                         } hover:border-accent-gold/50 transition-colors cursor-pointer text-left`}
-                        title={`${user.name} · Level ${user.level}`}
+                        title={`${user.fname} · Level ${user.level}`}
                     >
                         <div className="w-8 h-8 rounded bg-ss-slate flex items-center justify-center shrink-0 text-accent-amber">
                             <Icon name="cpu" className="w-4 h-4" />
@@ -691,7 +700,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
                                     {user.initials}
                                 </span>
                                 <span className="hidden md:inline font-label text-[13px] font-semibold text-text-primary whitespace-nowrap">
-                                    {user.name}
+                                    {user.fname}
                                 </span>
                                 <Icon name="chevron-down" className="w-3.5 h-3.5 text-text-muted shrink-0" />
                             </button>
@@ -699,7 +708,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
                             {profileOpen && (
                                 <div className="absolute right-0 mt-2 w-56 rounded-xl hud-glass border hud-border shadow-2xl z-40 p-1.5">
                                     <div className="px-3 py-2 border-b hud-border mb-1">
-                                        <p className="text-sm font-semibold text-text-primary truncate">{user.name}</p>
+                                        <p className="text-sm font-semibold text-text-primary truncate">{user.fname}</p>
                                         <p className="font-mono text-xs text-accent-amber truncate">
                                             {user.handle} · Rank #{user.rank}
                                         </p>
@@ -732,7 +741,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
                 </header>
 
                 {/* Main Viewport */}
-                <main className="flex-1 w-full max-w-7xl mx-auto p-4 lg:p-7 pb-12">{children}</main>
+                <main className={`flex-1 min-w-0 p-4 lg:p-7 ${activeView === 'messages' ? 'pb-4 overflow-hidden flex flex-col' : 'pb-12 max-w-7xl mx-auto'}`}>{children}</main>
             </div>
         </div>
     );

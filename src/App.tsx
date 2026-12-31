@@ -11,6 +11,7 @@ import { AchievementsPage } from './pages/AchievementsPage';
 import { AiMentorPage } from './pages/AiMentorPage';
 import { ChallengesPage } from './pages/ChallengesPage';
 import { CodeCoinsPage } from './pages/CodeCoinsPage';
+import { CommunityPage } from './pages/CommunityPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { LandingPage } from './pages/LandingPage';
 import { ExternalCoursesPage } from './pages/ExternalCoursesPage';
@@ -26,7 +27,6 @@ import { ProgressPage } from './pages/ProgressPage';
 import { ProjectsPage } from './pages/ProjectsPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { StorePage } from './pages/StorePage';
-import { VoiceRoomPage } from './pages/VoiceRoomPage';
 
 const ViewRouter: React.FC = () => {
   const { activeView } = useCodeVerse();
@@ -58,8 +58,8 @@ const ViewRouter: React.FC = () => {
       return <MessagesPage />;
     case 'parties':
       return <PartiesPage />;
-    case 'voice-room':
-      return <VoiceRoomPage />;
+    case 'community':
+      return <CommunityPage />;
     case 'code-coins':
       return <CodeCoinsPage />;
     case 'store':

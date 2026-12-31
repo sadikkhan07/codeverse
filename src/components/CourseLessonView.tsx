@@ -7,7 +7,7 @@ import type { CatalogCourse } from '../types/codeverse';
 function clamp(n: number, min: number, max: number) { return Math.max(min, Math.min(max, n)); }
 
 export const CourseLessonView: React.FC<{ course: CatalogCourse; onClose: () => void; getContent?: (lesson: number) => any; onEnroll?: () => void; onAdvance?: () => void }> = ({ course, onClose, getContent, onEnroll, onAdvance }) => {
-  const { enrollOrAdvanceCatalogCourse } = useCodeVerse();
+  const { enrollOrAdvanceCatalogCourse, launchMentor } = useCodeVerse();
   // allow overrides
   const enrollFn = onEnroll || (() => enrollOrAdvanceCatalogCourse(course.id));
   const advanceFn = onAdvance || (() => enrollOrAdvanceCatalogCourse(course.id));
@@ -54,6 +54,54 @@ export const CourseLessonView: React.FC<{ course: CatalogCourse; onClose: () => 
   const quizDone = !!quizSubmitted[k];
   const quizScore = content.quiz.reduce((acc, q) => acc + ((quizChoice[`${k}::${q.id}`] ?? -1) === q.answerIndex ? 1 : 0), 0);
   const canComplete = canMarkComplete(activeLesson);
+
+  const buildLessonContext = (onlyQuestion?: { q: any; selected: number }) => {
+    const quizList = onlyQuestion
+      ? [onlyQuestion]
+      : quizDone
+        ? content.quiz.map((q: any) => ({ q, selected: quizChoice[`${k}::${q.id}`] ?? -1 }))
+        : [];
+    const submittedQuiz = quizList
+      .filter((entry: { q: any; selected: number }) => entry.selected >= 0)
+      .map((entry: { q: any; selected: number }) => ({
+        question: entry.q.question,
+        options: entry.q.options,
+        selectedIndex: entry.selected,
+        answerIndex: entry.q.answerIndex,
+        explanation: entry.q.explanation,
+      }));
+    return {
+      courseId: course.id,
+      courseTitle: course.title,
+      technology: getTechnologyLabel(course),
+      lessonNumber: activeLesson,
+      lessonTitle: content.lessonTitle,
+      lessonDescription: content.lessonDescription,
+      difficulty: getModuleForLesson(activeLesson, course.lessonsTotal),
+      summary: content.summary,
+      syntax: content.syntax,
+      submittedQuiz: submittedQuiz.length > 0 ? submittedQuiz : undefined,
+    };
+  };
+
+  const askAiAboutLesson = () => {
+    launchMentor({
+      prompt: `Help me understand "${content.lessonTitle}" from the ${course.title} course (${getTechnologyLabel(course)}). Explain the key idea in simple terms with one practical example.`,
+      mode: "general",
+      action: "lesson",
+      context: { kind: "lesson", lesson: buildLessonContext() },
+    });
+  };
+
+  const askAiAboutQuestion = (q: any, selected: number) => {
+    launchMentor({
+      prompt: `Explain why my answer to this quiz question is not correct. Walk through the right answer step by step.\n\nQuestion: ${q.question}`,
+      mode: "general",
+      action: "lesson",
+      autoSend: true,
+      context: { kind: "lesson", lesson: buildLessonContext({ q, selected }) },
+    });
+  };
 
   const modules = [
     { name: 'Module 1 · Foundations', range: [1, Math.ceil(course.lessonsTotal * 0.25)] as const },
@@ -138,7 +186,10 @@ export const CourseLessonView: React.FC<{ course: CatalogCourse; onClose: () => 
               <h2 className="font-headline text-xl md:text-2xl font-semibold text-text-primary mt-5">{content.lessonTitle}</h2>
               <p className="font-body text-sm text-text-secondary mt-1 max-w-3xl leading-relaxed">{content.lessonDescription}</p>
             </div>
-            <div className="flex items-center gap-2 shrink-0">
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <button type="button" onClick={askAiAboutLesson} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-amber-400/40 bg-amber-500/10 text-primary font-label text-xs font-semibold cursor-pointer hover:bg-ss-charcoal/60 whitespace-nowrap">
+                <Icon name="sparkles" className="w-3.5 h-3.5" /> Ask AI
+              </button>
               <button type="button" onClick={goPrev} disabled={activeLesson <= 1} className="px-3 py-2 rounded-lg border hud-border bg-ss-dark-roast/70 text-text-secondary font-label text-xs font-semibold disabled:opacity-40 disabled:cursor-not-allowed hover:text-text-primary cursor-pointer">Previous</button>
               <button type="button" onClick={goNext} disabled={activeLesson >= course.lessonsTotal} className="px-3 py-2 rounded-lg border hud-border bg-ss-dark-roast/70 text-text-secondary font-label text-xs font-semibold disabled:opacity-40 disabled:cursor-not-allowed hover:text-text-primary cursor-pointer">Next</button>
             </div>
@@ -329,6 +380,11 @@ export const CourseLessonView: React.FC<{ course: CatalogCourse; onClose: () => 
                     })}
                   </div>
                   {submitted ? <p className={`mt-3 font-body text-sm ${correct ? 'text-success' : 'text-rose-300'}`}>{correct ? 'Correct.' : 'Not quite.'} <span className="text-text-secondary">{q.explanation}</span></p> : null}
+                  {submitted && !correct && selected !== undefined ? (
+                    <button type="button" onClick={() => askAiAboutQuestion(q, selected)} className="mt-2 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-amber-400/40 bg-amber-500/10 text-primary font-label text-xs font-semibold cursor-pointer hover:bg-ss-charcoal/60">
+                      <Icon name="sparkles" className="w-3.5 h-3.5" /> Ask AI to explain my answer
+                    </button>
+                  ) : null}
                 </div>
               );
             })}

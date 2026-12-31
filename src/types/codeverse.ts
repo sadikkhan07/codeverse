@@ -12,7 +12,7 @@ export type ViewId =
     | "ai-mentor"
     | "messages"
     | "parties"
-    | "voice-room"
+    | "community"
     | "code-coins"
     | "store"
     | "achievements"
@@ -458,12 +458,135 @@ export interface ExternalCourse {
 
 export type MentorMode = "general" | "review" | "architecture" | "debug";
 
+export type MentorActionKind =
+    | "general"
+    | "explain"
+    | "debug"
+    | "build"
+    | "review"
+    | "lesson"
+    | "mcq"
+    | "project";
+
+export interface MentorAttachment {
+    id: string;
+    name: string;
+    size: number;
+    mimeType: string;
+    /** Extracted text content. Binary files are not stored. */
+    content: string;
+    language?: string;
+    truncated?: boolean;
+}
+
+export interface MentorLessonContext {
+    courseId: string;
+    courseTitle: string;
+    technology: string;
+    lessonNumber: number;
+    lessonTitle: string;
+    lessonDescription: string;
+    difficulty: "Beginner" | "Intermediate" | "Advanced" | string;
+    summary: string[];
+    syntax?: string;
+    submittedQuiz?: Array<{
+        question: string;
+        options: string[];
+        selectedIndex: number | null;
+        answerIndex: number;
+        explanation: string;
+    }>;
+}
+
+export interface MentorIdeContext {
+    problemId: string;
+    title: string;
+    fileName: string;
+    stack: string;
+    code: string;
+    output?: string;
+    testResults?: Array<{ name: string; status: string; detail?: string }>;
+}
+
+export interface MentorMcqContext {
+    questionId: string;
+    topic: string;
+    code: string;
+    prompt: string;
+    options: Array<{ key: string; text: string }>;
+    selectedKey: string | null;
+    correctKey: string;
+    explanation: string;
+    isCorrect: boolean | null;
+}
+
+export interface MentorProjectContext {
+    projectId: string;
+    title: string;
+    description?: string;
+    technologies?: string[];
+    /** File paths the user selected for AI context. */
+    selectedFiles: string[];
+}
+
+export interface MentorRequestContext {
+    kind?: MentorActionKind;
+    lesson?: MentorLessonContext;
+    ide?: MentorIdeContext;
+    mcq?: MentorMcqContext;
+    project?: MentorProjectContext;
+    mentorFocus?: string[];
+}
+
+export interface MentorFileProposal {
+    id: string;
+    path: string;
+    content: string;
+}
+
 export interface MentorMessage {
     id: string;
     role: "user" | "assistant";
     text: string;
     timestamp: string;
     mode?: MentorMode;
+    action?: MentorActionKind;
+    status?: "complete" | "streaming" | "error" | "stopped";
+    error?: string;
+    attachments?: MentorAttachment[];
+    context?: MentorRequestContext;
+    contextLabel?: string;
+}
+
+export interface MentorConversation {
+    id: string;
+    title: string;
+    mode: MentorMode;
+    createdAt: string;
+    updatedAt: string;
+    messages: MentorMessage[];
+    /** Context carried by every message in this conversation (lesson, IDE, MCQ). */
+    context?: MentorRequestContext;
+    projectContext?: MentorProjectContext;
+}
+
+export interface MentorFileChange {
+    id: string;
+    conversationId: string;
+    projectId: string;
+    projectTitle: string;
+    createdAt: string;
+    changes: Array<{ path: string; before: string | null; after: string }>;
+    rolledBackAt?: string;
+}
+
+export interface MentorLaunch {
+    id: string;
+    prompt: string;
+    mode?: MentorMode;
+    action?: MentorActionKind;
+    context?: MentorRequestContext;
+    autoSend?: boolean;
 }
 
 export type CourseTopic =

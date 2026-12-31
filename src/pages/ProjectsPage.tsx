@@ -314,6 +314,7 @@ export const ProjectsPage: React.FC = () => {
         createCatalogProject,
         updateCatalogProject,
         deleteCatalogProject,
+        launchMentor,
         pushToast,
     } = useCodeVerse();
 
@@ -716,6 +717,28 @@ export const ProjectsPage: React.FC = () => {
                                 className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-accent-gold text-text-on-gold hover:bg-accent-amber font-label text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap"
                             >
                                 <Rocket className="w-4 h-4" /> {startLabel}
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => launchMentor({
+                                    prompt: `Review my "${project.title}" project. Check the current files for bugs, missing requirements, readability and security, then suggest concrete improvements.`,
+                                    mode: "review",
+                                    action: "project",
+                                    autoSend: true,
+                                    context: {
+                                        kind: "project",
+                                        project: {
+                                            projectId: project.id,
+                                            title: project.title,
+                                            description: project.description,
+                                            technologies: project.technologies,
+                                            selectedFiles: [],
+                                        },
+                                    },
+                                })}
+                                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg border border-outline bg-ss-charcoal text-text-primary hover:border-accent-gold/40 font-label text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap"
+                            >
+                                <Sparkles className="w-4 h-4 text-accent-amber" /> Review with AI
                             </button>
                             <button
                                 type="button"

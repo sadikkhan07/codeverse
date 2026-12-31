@@ -361,6 +361,46 @@ export const OpenIDEWorkspace: React.FC<OpenIDEWorkspaceProps> = ({
     const ctx = useCodeVerse();
     const { user, navigate, pushToast, notifications, unreadNotificationsCount, markAllNotificationsRead } = ctx;
 
+    const askMentorWithIde = () => {
+        const activeContent = files[activePath] ?? "";
+        if (projectMode && project) {
+            ctx.launchMentor({
+                prompt: `Review my "${project.title}" project. Check the current files for bugs, missing requirements, readability and security, then suggest improvements.`,
+                mode: "review",
+                action: "project",
+                autoSend: true,
+                context: {
+                    kind: "project",
+                    project: {
+                        projectId: project.projectId,
+                        title: project.title,
+                        selectedFiles: activePath ? [activePath] : [],
+                    },
+                },
+            });
+            return;
+        }
+        ctx.launchMentor({
+            prompt: `Review this ${lang?.name ?? "code"} file (${activePath}). Find bugs, edge cases and improvements, then show the corrected code.`,
+            mode: "review",
+            action: "review",
+            autoSend: true,
+            context: {
+                kind: "review",
+                ide: {
+                    problemId: `open-ide-${activePath}`,
+                    title: `${lang?.name ?? "Open"} IDE`,
+                    fileName: activePath,
+                    stack: lang?.name ?? "",
+                    code: activeContent,
+                    output: output
+                        ? [output.stdout, output.stderr, output.status].filter(Boolean).join("\n")
+                        : undefined,
+                },
+            },
+        });
+    };
+
     // --- File / Project state ---
     const [files, setFiles] = useState<Record<string, string>>(() => {
         if (project) {
@@ -2176,6 +2216,16 @@ export const OpenIDEWorkspace: React.FC<OpenIDEWorkspaceProps> = ({
 
             {/* Right side: Code Coins, Notifications, Profile */}
             <div className="flex items-center gap-2 shrink-0">
+                <button
+                    type="button"
+                    onClick={askMentorWithIde}
+                    aria-label={projectMode ? "Ask AI to review this project" : "Ask AI to review this code"}
+                    title={projectMode ? "Ask AI to review this project" : "Ask AI to review this code"}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-ss-charcoal border hud-border text-text-secondary hover:text-text-primary hover:border-accent-gold/40 font-label text-[11px] font-semibold cursor-pointer whitespace-nowrap"
+                >
+                    <Icon name="sparkles" className="w-3.5 h-3.5 text-accent-amber" />
+                    <span className="hidden lg:inline">{projectMode ? "Ask AI" : "Review with AI"}</span>
+                </button>
                 <button
                     type="button"
                     onClick={() => {

@@ -66,7 +66,7 @@ export const NAV_GROUPS: NavGroup[] = [
             { id: "ai-mentor", label: "AI Mentor", icon: "sparkles" },
             { id: "messages", label: "Messages", icon: "message-square", badgeKey: "messages" },
             { id: "parties", label: "Parties", icon: "users" },
-            { id: "voice-room", label: "Voice Room", icon: "mic", live: true },
+            { id: "community", label: "Community", icon: "users", live: false },
         ],
     },
     {
@@ -107,7 +107,7 @@ export const VIEW_META: Record<ViewId, { section: string; title: string }> = {
     "ai-mentor": { section: "03 — DISCOVER", title: "AI Mentor" },
     messages: { section: "03 — DISCOVER", title: "Messages" },
     parties: { section: "03 — DISCOVER", title: "Parties" },
-    "voice-room": { section: "03 — DISCOVER", title: "Voice Room" },
+    community: { section: "03 — DISCOVER", title: "Community" },
     "code-coins": { section: "04 — REWARDS", title: "Code Coins" },
     store: { section: "04 — REWARDS", title: "Store" },
     achievements: { section: "04 — REWARDS", title: "Achievements" },
